@@ -146,8 +146,11 @@ async function start(t, extra) {
     }
   }
   async function ask(purpose, body) {
+    const count = mails.length;
     const res = await send('/api/auth/' + purpose, { body: { password, ...body } });
     assert.equal(res.status, 200, res.text);
+    // Reset answers before its email is sent.
+    for (let n = 0; n < 100 && mails.length === count; n++) await pause(20);
     return { challenge: res.data.challenge, code: /code: (\d{6})/.exec(mails.at(-1))[1] };
   }
   async function finish(body) {
@@ -305,6 +308,27 @@ test('Sign-in needs only the password, and reset replaces it with an emailed cod
   assert.ok(guesses.filter((r) => r.status === 401).length <= 20 && guesses.some((r) => r.status === 429));
 });
 
+test('Reset does not reveal which emails have an account', { skip }, async (t) => {
+  // Accepts connections but never answers, like a mail server that is stuck.
+  const clients = [];
+  const stuck = createServer((client) => clients.push(client.on('error', () => {})));
+  const smtp = await listen(stuck);
+  t.after(() => {
+    stuck.close();
+    for (const client of clients) client.destroy();
+  });
+  for (const url of ['smtp://' + host + ':' + smtp, 'smtp://' + host + ':1']) {
+    const { send } = await start(t, { LEAP_QA_SIGNUP_CODE: 'off', SMTP_URL: url });
+    const email = 'sam@company.test';
+    assert.equal((await send('/api/auth/signup', { body: { email, password } })).status, 200);
+    for (const address of [email, 'nobody@company.test']) {
+      const started = Date.now();
+      const res = await send('/api/auth/reset', { body: { email: address } });
+      assert.deepEqual([res.status, Object.keys(res.data)], [200, ['challenge']], address);
+      assert.ok(Date.now() - started < 3000, 'Does not wait for the mail server');
+    }
+  }
+});
 test('Sign-up codes can be turned off, but reset still needs one', { skip }, async (t) => {
   const { mails, send, ask, finish } = await start(t, { LEAP_QA_SIGNUP_CODE: 'off' });
   const email = 'sam@company.test';
@@ -359,6 +383,7 @@ test('Redis keeps sessions, codes and limits with the same rules', { skip: skipR
   const reset = () => send('/api/auth/reset', { body: { email } });
   const burst = await Promise.all([reset(), reset(), reset()]);
   assert.deepEqual(burst.map((r) => r.status).sort(), [200, 429, 429]);
+  for (let n = 0; n < 100 && mails.length === sent; n++) await pause(20);
   assert.equal(mails.length, sent + 1);
   await age();
   const guessed = await ask('reset', { email });

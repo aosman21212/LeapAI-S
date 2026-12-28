@@ -36,12 +36,21 @@ export function ScenarioForm({ heading, title, scenario, incomplete = false, sav
     if (focusMissing()) return warn(true);
     save(name, draft);
   }
+  const changed =
+    name !== title ||
+    draft?.title !== scenario?.title ||
+    draft?.steps !== scenario?.steps ||
+    draft?.expected !== scenario?.expected;
+  useEffect(() => {
+    if (!changed) return;
+    const guard = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', guard);
+    return () => window.removeEventListener('beforeunload', guard);
+  }, [changed]);
   function leave() {
-    const changed =
-      name !== title ||
-      draft?.title !== scenario?.title ||
-      draft?.steps !== scenario?.steps ||
-      draft?.expected !== scenario?.expected;
     if (!changed || window.confirm(t('Close without saving?', 'هل تريد الإغلاق دون حفظ؟'))) close();
   }
   return (

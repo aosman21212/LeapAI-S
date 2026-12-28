@@ -105,6 +105,7 @@ export function KindIcon({ type, size = 20 }: { type: Kind; size?: number }) {
 }
 export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null),
+    outside = useRef(false),
     t = useText();
   useEffect(() => {
     const d = ref.current!;
@@ -119,8 +120,16 @@ export function Modal({ title, close, children }: { title: string; close: () => 
         e.preventDefault();
         close();
       }}
+      onClose={() => {
+        // Chrome closes the dialog by itself when Escape is pressed repeatedly. Keep it until React removes it.
+        if (ref.current && !ref.current.open) ref.current.showModal();
+      }}
+      onMouseDown={(e) => {
+        outside.current = e.target === ref.current;
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) close();
+        // Selecting text and releasing the mouse outside is not a click outside.
+        if (e.target === ref.current && outside.current) close();
       }}
     >
       <div className="dialog-body">

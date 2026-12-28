@@ -51,7 +51,7 @@ The first start can take a few minutes. The app is ready when <http://127.0.0.1:
 
 ## Emails (optional)
 
-You can sign up, sign in and test projects without email. Only **Forgot password** codes and project notifications need it. Until you set it up, **Forgot password** shows an error.
+You can sign up, sign in and test projects without email. Only **Forgot password** codes and project notifications need it. Until you set it up, **Forgot password** codes do not arrive.
 
 To read the emails in a test inbox on your computer, change these lines in `.env`:
 

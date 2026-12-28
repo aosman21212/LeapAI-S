@@ -175,10 +175,11 @@ export async function handle(
       return error(400);
     // A new test run keeps the publisher of the project it was started from.
     const from = p.revision ? undefined : id.safeParse(input?.from).data;
-    let owner = email;
+    let owner = email,
+      old: Project | null = null;
     if (p.revision || from) {
       const raw = await db.get(from || p.id);
-      const old: Project | null = raw && JSON.parse(raw);
+      old = raw && JSON.parse(raw);
       if (p.revision && (!old || old.submittedAt || old.archivedAt || old.revision !== p.revision))
         return error(409);
       owner = old?.owner;
@@ -186,10 +187,8 @@ export async function handle(
     if (owner) p.owner = owner;
     if (!canPublish) {
       // A tester's new run must be an exact copy of a project that was already submitted.
-      const source = p.revision ? p.id : from;
-      const original = source && (await db.get(source));
-      if (!original || definition(JSON.parse(original)) !== definition(p)) return error(403);
-      if (!p.revision && (!JSON.parse(original).submittedAt || JSON.parse(original).archivedAt)) return error(403);
+      if (!old || definition(old) !== definition(p)) return error(403);
+      if (!p.revision && (!old.submittedAt || old.archivedAt)) return error(403);
     }
     for (const r of Object.values(p.results)) {
       for (const f of r.files) if (!(await db.checkFile(f.id, f.size, f.type))) return error(424);

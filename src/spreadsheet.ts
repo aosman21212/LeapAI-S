@@ -169,6 +169,8 @@ async function readExcel(buffer: ArrayBuffer): Promise<string[][]> {
   const rows: string[][] = [];
   for (const row of all(xml, 'row')) {
     const number = Number(row.getAttribute('r')) || rows.length + 1;
+    // Excel's own limit. A larger number would keep the browser busy with empty rows.
+    if (number > 1048576) throw new ImportError('read');
     const cells: string[] = [];
     for (const cell of all(row, 'c')) {
       const letters = /^[A-Z]+/.exec(cell.getAttribute('r') || '')?.[0];

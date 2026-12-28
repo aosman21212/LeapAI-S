@@ -146,12 +146,12 @@ export async function createAuth(db, settings, sendCode, providers = {}, logins)
     );
     if (refused) return problem(429, refused);
     if (!deliver) return reply({ challenge });
-    try {
-      await sendCode(address, code, codeMinutes);
-    } catch (error) {
-      console.error('Sign-in email failed:', error.code || error.name);
-      return problem(502, 'mail');
-    }
+    const sent = sendCode(address, code, codeMinutes).then(
+      () => true,
+      (error) => console.error('Sign-in email failed:', error.code || error.name),
+    );
+    // Waiting for a reset email, or reporting its failure, would reveal that the account exists.
+    if (purpose !== 'reset' && !(await sent)) return problem(502, 'mail');
     return reply({ challenge });
   }
 

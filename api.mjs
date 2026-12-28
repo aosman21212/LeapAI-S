@@ -19909,20 +19909,18 @@ async function handle(req, db, canPublish, { email: email3, notify } = {}) {
     if (!validEndpoint(p) || ids.size !== scenarios(p).length || Object.keys(p.results).some((k) => !ids.has(k)))
       return error62(400);
     const from = p.revision ? void 0 : id.safeParse(input2?.from).data;
-    let owner = email3;
+    let owner = email3, old = null;
     if (p.revision || from) {
       const raw = await db.get(from || p.id);
-      const old = raw && JSON.parse(raw);
+      old = raw && JSON.parse(raw);
       if (p.revision && (!old || old.submittedAt || old.archivedAt || old.revision !== p.revision))
         return error62(409);
       owner = old?.owner;
     }
     if (owner) p.owner = owner;
     if (!canPublish) {
-      const source = p.revision ? p.id : from;
-      const original = source && await db.get(source);
-      if (!original || definition(JSON.parse(original)) !== definition(p)) return error62(403);
-      if (!p.revision && (!JSON.parse(original).submittedAt || JSON.parse(original).archivedAt)) return error62(403);
+      if (!old || definition(old) !== definition(p)) return error62(403);
+      if (!p.revision && (!old.submittedAt || old.archivedAt)) return error62(403);
     }
     for (const r of Object.values(p.results)) {
       for (const f of r.files) if (!await db.checkFile(f.id, f.size, f.type)) return error62(424);

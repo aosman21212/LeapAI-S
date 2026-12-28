@@ -119,7 +119,9 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
   const [unavailable, setUnavailable] = useState(false);
   const [active, setActive] = useState(() => pickScenario(project)),
     [list, setList] = useState<Summary[]>([]);
-  const [draft, setDraft] = useState<Project | null>(null);
+  const [draft, setDraft] = useState<Project | null>(null),
+    liveDraft = useRef(draft);
+  liveDraft.current = draft;
   const [dialog, popup] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false),
     [loading, load] = useState(true),
@@ -324,10 +326,12 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
         name: draft.name.trim(),
         access: { ...draft.access, endpoint: draft.access.endpoint.trim() },
       };
-      const saved = { ...next, ...(await persist(next)) };
-      setDraft(saved);
-      updateList(saved);
-      draftDirty.current = false;
+      const meta = await persist(next);
+      // Keep anything typed while the request was running. It still has to be sent.
+      const changed = liveDraft.current !== draft;
+      setDraft({ ...(changed ? liveDraft.current! : next), ...meta });
+      updateList({ ...next, ...meta });
+      draftDirty.current = changed;
       show('sent');
     } catch (e) {
       setError(saveError(e));
