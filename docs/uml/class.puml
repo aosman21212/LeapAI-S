@@ -1,0 +1,132 @@
+@startuml class
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #475569
+skinparam NoteBackgroundColor #FEF9C3
+skinparam NoteBorderColor #CA8A04
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+title LeapAI QA - Class diagram
+
+package "Data model (src/model.ts)" {
+  class Project {
+    id : string
+    revision : number
+    name : string
+    type : Kind
+    tester : string
+    submittedAt : string
+  }
+  class Access {
+    endpoint : string
+    user : string
+    password : string
+    notes : string
+  }
+  class UseCase {
+    id : string
+    title : string
+  }
+  class Scenario {
+    id : string
+    title : string
+    steps : string
+    expected : string
+  }
+  class Result {
+    status : Status
+    note : string
+    files : Evidence[]
+  }
+  class Evidence {
+    id : string
+    name : string
+    type : string
+    size : number
+    url : string
+  }
+  class Summary {
+    id, revision, name, type
+    tester, submittedAt
+    count : number
+    done : number
+  }
+  enum Kind {
+    whatsapp
+    website
+    mobile
+    api
+    other
+  }
+  enum Status {
+    passed
+    failed
+    blocked
+    untested
+  }
+}
+
+package "Storage" {
+  interface Store {
+    list() : Promise<string[]>
+    get(id) : Promise<string | null>
+    save(id, prev, json) : Promise<boolean>
+    checkFile(id, size, mime) : Promise<boolean>
+    putFile(id, bytes, mime) : Promise<void>
+    getFile(id) : Promise<Response | null>
+  }
+  class "createMongoStore(uri)" as MongoStore <<factory>> {
+    projects : collection
+    evidence : collection
+    health()
+    close()
+  }
+  class "createStore(directory)" as FileStore <<factory>> {
+    projects : folder
+    evidence : folder
+  }
+}
+
+package "Accounts (auth.mjs)" {
+  class User {
+    email : string
+    name : string
+    role : user | admin | superadmin
+    password : scrypt hash
+    requested : boolean
+    disabled : boolean
+    lastLoginAt : date
+  }
+  class Session {
+    id : token hash
+    email : string
+    expiresAt : date
+  }
+  class LoginCode {
+    purpose : signup | signin | reset
+    code : hash
+    attempts : number
+    expiresAt : date
+  }
+}
+User "1" <-- "0..*" Session : email
+User "0..1" <-- "0..*" LoginCode : email
+
+Project *-- "1" Access : access
+Project *-- "1..150" UseCase : cases
+Project *-- "0..*" Result : results\n(keyed by scenario id)
+UseCase *-- "1..300" Scenario : scenarios
+Result *-- "0..6" Evidence : files
+Result ..> Scenario : scenario id
+Project --> Kind
+Result --> Status
+Summary ..> Project : summarize()
+Store <|.. MongoStore
+Store <|.. FileStore
+Project <. Store : stored as JSON
+
+note bottom of FileStore : Legacy option, not used\nin the Docker setup
+@enduml

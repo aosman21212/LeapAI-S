@@ -1,0 +1,36 @@
+name: leapai-qa
+services:
+  qa:
+    image: leapai-qa:1.2.0
+    build:
+      context: .
+      args:
+        NODE_IMAGE: "${NODE_IMAGE:-node:24-bookworm-slim}"
+    environment:
+      LEAP_QA_ORIGIN: "${LEAP_QA_ORIGIN:?Set LEAP_QA_ORIGIN to the HTTPS address assigned by IT}"
+      MONGODB_URI: "${MONGODB_URI:?Set the connection URI for a dedicated MongoDB database}"
+      REDIS_URL: "${REDIS_URL:-}"
+      LEAP_QA_SUPERADMINS: "${LEAP_QA_SUPERADMINS:?Set the email address of the first superadmin}"
+      LEAP_QA_EMAIL_DOMAINS: "${LEAP_QA_EMAIL_DOMAINS:-}"
+      LEAP_QA_NOTIFICATIONS: "${LEAP_QA_NOTIFICATIONS:-on}"
+      LEAP_QA_SIGNUP_CODE: "${LEAP_QA_SIGNUP_CODE:-on}"
+      SMTP_URL: "${SMTP_URL:?Set the mail server used to send sign-in codes}"
+      MAIL_FROM: "${MAIL_FROM:?Set the sender address for sign-in codes}"
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
+      GITHUB_CLIENT_ID: "${GITHUB_CLIENT_ID:-}"
+      GITHUB_CLIENT_SECRET: "${GITHUB_CLIENT_SECRET:-}"
+    ports:
+      - "127.0.0.1:${LEAP_QA_PROXY_PORT:-8787}:8787"
+    restart: unless-stopped
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

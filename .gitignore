@@ -1,0 +1,9 @@
+node_modules/
+runtime/node.exe
+.env
+*.local.env
+data/
+backups/
+*.log
+*.tmp
+.DS_Store

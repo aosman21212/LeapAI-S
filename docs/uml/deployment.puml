@@ -1,0 +1,42 @@
+@startuml deployment
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #475569
+skinparam NoteBackgroundColor #FEF9C3
+skinparam NoteBorderColor #CA8A04
+title LeapAI QA - Deployment diagram (local Docker setup)
+
+node "This computer" {
+  artifact "Browser" as Browser
+  node "Docker" {
+    frame "leapai-qa" {
+      node "https\ncaddy:2-alpine" as Caddy
+      node "qa\nleapai-qa:1.2.0\n(web pages and API)" as QA
+      node "mailpit\n(test inbox)" as Mail
+      storage "Volume\ncaddy-data" as CaddyData
+    }
+    frame "salam-store-test" {
+      node "salam-store-test-store-1" as Salam
+      database "salam-store-test-mongo-1\nmongo:8\n----\nDatabase: leapai_qa\nDatabase: salam_store_test" as Mongo
+      storage "Volume\nsalam-store-test_mongo-data" as MongoData
+    }
+  }
+}
+
+Browser --> Caddy : HTTPS\nlocalhost:8443
+Caddy --> QA : HTTP\nqa:8787
+QA --> Mongo : host.docker.internal:27018\n(container port 27017)
+QA --> Mail : SMTP\nmailpit:1025
+Salam --> Mongo : mongo:27017
+Caddy ..> CaddyData : certificates
+Mongo ..> MongoData : /data/db
+
+legend bottom
+  Inner frames are Docker Compose projects.
+  Read sign-in codes at localhost:8025 (mailpit).
+  The qa container is also published on 127.0.0.1:8787.
+  Use that address for /healthz only: pages there return 403.
+endlegend
+@enduml

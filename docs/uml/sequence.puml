@@ -1,0 +1,116 @@
+@startuml sequence
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #475569
+skinparam NoteBackgroundColor #FEF9C3
+skinparam NoteBorderColor #CA8A04
+skinparam responseMessageBelowArrow true
+title LeapAI QA - Sequence diagram
+
+actor "Developer /\nQA Tester" as User
+participant "Browser app" as UI
+participant "Caddy\n(HTTPS)" as Caddy
+participant "server.mjs" as Server
+participant "API handler\n(api.mjs)" as API
+participant "Mongo store" as Store
+database "MongoDB\nleapai_qa" as DB
+participant "Mail server" as Mail
+
+note over UI, Server
+  Every API request passes through Caddy to server.mjs, which returns 403
+  if the host or origin does not match LEAP_QA_ORIGIN, and 401 without
+  a valid session (except for sign-in). Later sections
+  omit this step and show the browser calling the API directly.
+end note
+
+== Sign up or sign in ==
+User -> UI : Enter email and password
+UI -> Server : POST /api/auth/signup or signin
+Server -> DB : Check account and attempts
+alt Wrong password, email not allowed, or too many requests
+  Server --> UI : 401, 403 or 429
+else Allowed
+  Server -> DB : Store hashed code (10 minutes)
+  Server -> Mail : Send 6-digit code
+  Mail --> User : Email with code
+  Server --> UI : 200 with challenge
+  User -> UI : Enter code
+  UI -> Server : POST /api/auth/verify
+  Server -> DB : Count attempt (max 5), check code
+  alt Wrong, expired or used
+    Server --> UI : 400
+  else Correct
+    Server -> DB : Create account if new, create session
+    Server --> UI : 200 with session cookie (12 hours)
+  end
+end
+
+== Publish a project (Admin or Superadmin) ==
+User -> UI : Publish
+UI -> Caddy : POST /api/projects
+Caddy -> Server : Forward over HTTP
+Server -> Server : Check host, origin, X-Leap-QA, size
+Server -> API : handle(request, store)
+API -> API : Validate project
+alt Invalid, or a User changes project details
+  API --> UI : 400 or 403
+else Valid
+  API -> Store : save(id, previous revision, json)
+  Store -> DB : Insert, or replace if revision matches\nand not submitted
+  DB --> Store : Result
+  Store --> API : Saved or not
+  alt Saved
+    API --> UI : 200 with new revision
+  else Revision conflict or already submitted
+    API --> UI : 409
+  end
+end
+
+== Attach evidence ==
+User -> UI : Choose files (max 6 per scenario)
+loop Each file
+  UI -> API : POST /api/files
+  alt Type not allowed, empty or over 10 MB
+    API --> UI : 415 or 413
+  else Accepted
+    API -> Store : putFile(id, bytes, type)
+    Store -> DB : Insert into evidence
+    API --> UI : 200 with id and url
+  end
+end
+
+== Autosave a result ==
+User -> UI : Set status or edit note
+UI -> UI : Wait briefly for more changes
+UI -> API : POST /api/projects (submit: false)
+API -> Store : get(id), checkFile(...)
+Store -> DB : Read project and evidence
+alt Revision changed or already submitted
+  API --> UI : 409, ask to reload
+else Evidence missing or changed
+  API --> UI : 424, ask to reattach
+else OK
+  API -> Store : save(...)
+  Store -> DB : Replace project
+  API --> UI : 200 with new revision
+end
+
+== Submit the run ==
+User -> UI : Enter name and submit
+UI -> UI : Save pending changes
+UI -> API : POST /api/projects (submit: true)
+API -> Store : get(id), checkFile(...)
+Store -> DB : Read project and evidence
+note right of API : Same 409 and 424 checks as autosave
+alt No tester name or a scenario is incomplete
+  API --> UI : 422
+else Complete
+  API -> API : Set submittedAt
+  API -> Store : save(...)
+  Store -> DB : Replace project (now locked)
+  API --> UI : 200 with submittedAt
+  UI --> User : Offer report export
+end
+@enduml

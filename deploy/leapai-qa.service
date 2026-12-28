@@ -1,0 +1,30 @@
+[Unit]
+Description=LeapAI QA internal workspace
+After=network-online.target
+
+[Service]
+Type=simple
+User=leapaiqa
+Group=leapaiqa
+WorkingDirectory=/opt/leapai-qa
+Environment=NODE_ENV=production
+Environment=LEAP_QA_MODE=company
+Environment=LEAP_QA_STORAGE=mongodb
+Environment=LEAP_QA_HOST=127.0.0.1
+Environment=LEAP_QA_PORT=8787
+EnvironmentFile=/etc/leapai-qa.env
+ExecStart=/usr/bin/env node /opt/leapai-qa/server.mjs
+Restart=on-failure
+RestartSec=4
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictSUIDSGID=true
+LockPersonality=true
+TimeoutStopSec=20s
+
+[Install]
+WantedBy=multi-user.target

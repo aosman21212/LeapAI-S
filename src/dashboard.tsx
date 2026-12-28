@@ -1,0 +1,214 @@
+import { useContext, useEffect, useState } from 'react';
+import { AlertCircle, FlaskConical, FolderOpen, LoaderCircle, RefreshCw } from 'lucide-react';
+import type { Status, Summary } from './model';
+import { projectUrl } from './project-picker';
+import { dateLocale, KindIcon, kindText, Language, ProjectState, StatusIcon, statusText, useText } from './shared';
+import { call, HelpContent, HelpModal, Shell, useLanguage } from './shell';
+
+const order: Status[] = ['passed', 'failed', 'blocked', 'untested'];
+const amount = (p: Summary, status: Status) => (status === 'untested' ? p.count - p.done : p[status]);
+
+export default function Dashboard() {
+  const [ar, switchLanguage] = useLanguage(),
+    [help, setHelp] = useState(false),
+    [projects, setProjects] = useState<Summary[] | null>(null),
+    [failed, setFailed] = useState(false);
+  const t = (en: string, arabic: string) => (ar ? arabic : en);
+  async function load() {
+    setFailed(false);
+    try {
+      setProjects((await call<Summary[]>('projects')).filter((p) => !p.archivedAt));
+    } catch {
+      setFailed(true);
+    }
+  }
+  useEffect(() => void load(), []);
+  return (
+    <Language.Provider value={ar}>
+      <div className="app" dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'}>
+        <Shell
+          page="dashboard"
+          title={t('Dashboard', 'لوحة النتائج')}
+          switchLanguage={switchLanguage}
+          help={() => setHelp(true)}
+          actions={
+            <>
+              <button className="btn" onClick={() => void load()}>
+                <RefreshCw size={16} />
+                {t('Refresh', 'تحديث')}
+              </button>
+              <a className="btn primary" href="/qa">
+                <FlaskConical size={16} />
+                {t('Go to projects', 'الانتقال إلى المشاريع')}
+              </a>
+            </>
+          }
+        >
+          {failed && (
+            <div className="warning" role="alert">
+              <AlertCircle size={18} />
+              {t(
+                'Could not load the results. Check the connection and select Refresh.',
+                'تعذّر تحميل النتائج. تحقق من الاتصال ثم اضغط «تحديث».',
+              )}
+            </div>
+          )}
+          {projects ? (
+            <Results projects={projects} />
+          ) : (
+            !failed && (
+              <div className="loading">
+                <LoaderCircle className="spin" />
+              </div>
+            )
+          )}
+        </Shell>
+        {help && (
+          <HelpModal close={() => setHelp(false)}>
+            <HelpContent />
+          </HelpModal>
+        )}
+      </div>
+    </Language.Provider>
+  );
+}
+
+function Results({ projects }: { projects: Summary[] }) {
+  const ar = useContext(Language),
+    t = useText(),
+    labels = statusText(ar),
+    types = kindText(ar);
+  const [filter, setFilter] = useState<'all' | 'open' | 'submitted'>('all');
+  if (!projects.length)
+    return (
+      <div className="card empty-start">
+        <FolderOpen className="blue" size={36} />
+        <h2>{t('No results yet', 'لا توجد نتائج بعد')}</h2>
+        <p>
+          {t(
+            'Results appear here once a project is sent to QA.',
+            'تظهر النتائج هنا بعد إرسال مشروع إلى الجودة.',
+          )}
+        </p>
+      </div>
+    );
+  const visible = projects
+    .filter((p) => filter === 'all' || filter === (p.submittedAt ? 'submitted' : 'open'))
+    // Projects that still need testing come first.
+    .sort((a, b) => Number(!!a.submittedAt) - Number(!!b.submittedAt));
+  const filters = {
+    all: t('All', 'الكل'),
+    open: t('Needs testing', 'بانتظار الاختبار'),
+    submitted: t('Submitted', 'المُرسلة'),
+  };
+  const sum = (status: Status) => visible.reduce((total, p) => total + amount(p, status), 0);
+  return (
+    <>
+      <div
+        className="picker-filters dash-filters"
+        role="group"
+        aria-label={t('Project status', 'حالة المشروع')}
+      >
+        {(['all', 'open', 'submitted'] as const).map((key) => (
+          <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+            {filters[key]}
+          </button>
+        ))}
+      </div>
+      <dl className="dash-totals">
+        <div className="card">
+          <dt>{t('Projects', 'المشاريع')}</dt>
+          <dd>{visible.length}</dd>
+        </div>
+        <div className="card">
+          <dt>{filters.open}</dt>
+          <dd>{visible.filter((p) => !p.submittedAt).length}</dd>
+        </div>
+        {order.map((status) => (
+          <div className="card" key={status}>
+            <dt>
+              <StatusIcon status={status} size={16} />
+              {labels[status]}
+            </dt>
+            <dd>{sum(status)}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="card">
+        <table className="dash-table">
+          <caption className="sr">
+            {t('Scenario results for each project', 'نتائج السيناريوهات لكل مشروع')}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('Project', 'المشروع')}</th>
+              <th scope="col">{t('Results', 'النتائج')}</th>
+              {order.map((status) => (
+                <th scope="col" className="number" key={status}>
+                  {labels[status]}
+                </th>
+              ))}
+              <th scope="col">{t('Status', 'الحالة')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((p) => (
+              <tr key={p.id}>
+                <th scope="row">
+                  <a href={projectUrl(p.id)}>
+                    <KindIcon type={p.type} size={20} />
+                    <span>
+                      <bdi>{p.name}</bdi>
+                      <small>
+                        {types[p.type]}
+                        {p.submittedAt && (
+                          <>
+                            {' · '}
+                            <bdi>{p.tester}</bdi>
+                            {' · '}
+                            {new Date(p.submittedAt).toLocaleDateString(
+                              dateLocale(ar),
+                              { dateStyle: 'medium' },
+                            )}
+                          </>
+                        )}
+                      </small>
+                    </span>
+                  </a>
+                </th>
+                <td className="bar-cell">
+                  <div className="result-bar" aria-hidden>
+                    {order
+                      .filter((status) => amount(p, status))
+                      .map((status) => (
+                        <span
+                          key={status}
+                          className={status}
+                          style={{ flexGrow: amount(p, status) }}
+                          title={labels[status] + ': ' + amount(p, status) + ' / ' + p.count}
+                        />
+                      ))}
+                  </div>
+                </td>
+                {order.map((status) => (
+                  <td className="number" key={status} title={labels[status]}>
+                    <StatusIcon status={status} size={15} />
+                    {amount(p, status)}
+                  </td>
+                ))}
+                <td className="state-cell">
+                  <ProjectState p={p} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!visible.length && (
+          <div className="no-data" role="status">
+            {t('No matching projects', 'لا توجد مشاريع مطابقة')}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

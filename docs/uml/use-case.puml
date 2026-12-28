@@ -1,0 +1,58 @@
+@startuml use-case
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #475569
+skinparam NoteBackgroundColor #FEF9C3
+skinparam NoteBorderColor #CA8A04
+left to right direction
+title LeapAI QA - Use case diagram
+
+actor "User\n(QA Tester)" as User
+actor "Admin\n(Developer)" as Admin
+actor Superadmin
+Admin --|> User
+Superadmin --|> Admin
+
+rectangle "LeapAI QA" {
+  usecase "Sign up or sign in" as Login
+  usecase "Verify emailed code" as Code
+  usecase "Reset password" as Reset
+  usecase "Request Developer access" as Ask
+  usecase "Choose a project" as Choose
+  usecase "Record a scenario result" as Record
+  usecase "Attach evidence" as Attach
+  usecase "Submit the test run" as Submit
+  usecase "Check run is complete" as Complete
+  usecase "Export the report" as Export
+  usecase "Start a new run" as NewRun
+  usecase "Publish a project" as Publish
+  usecase "Edit a project" as Edit
+  usecase "Copy a tested project" as Copy
+  usecase "Add a user" as Add
+  usecase "Approve a Developer request" as Approve
+  usecase "Change a role" as Role
+  usecase "Disable or enable a user" as Disable
+}
+
+User --> Login
+User --> Reset
+User --> Choose
+User --> Record
+User --> Submit
+User --> Export
+User --> NewRun
+Admin --> Publish
+Admin --> Edit
+Admin --> Copy
+Superadmin --> Add
+Superadmin --> Approve
+Superadmin --> Role
+Superadmin --> Disable
+Login ..> Code : <<include>>
+Reset ..> Code : <<include>>
+Login <.. Ask : <<extend>>
+Record <.. Attach : <<extend>>
+Submit ..> Complete : <<include>>
+@enduml

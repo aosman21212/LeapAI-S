@@ -1,0 +1,84 @@
+@startuml activity
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #475569
+skinparam NoteBackgroundColor #FEF9C3
+skinparam NoteBorderColor #CA8A04
+title LeapAI QA - Activity diagram
+
+|#EFF6FF|Developer|
+|#F0FDF4|QA Tester|
+|#F8FAFC|System|
+
+|Developer|
+start
+:Sign in with password and emailed code
+(Admin or Superadmin);
+:Open /developer;
+if (Start from?) then (new project)
+  :Start a blank project;
+else (existing project)
+  :Choose a project;
+  |System|
+  if (Submitted or has results?) then (yes)
+    :Create a fresh copy
+    without results;
+  else (no)
+    :Open the project for editing;
+  endif
+endif
+|Developer|
+repeat
+  :Enter project details, test access,
+  use cases and scenarios;
+  :Publish;
+  |System|
+  :Validate the project;
+  backward :Show the error;
+repeat while (Valid and saved?) is (no) not (yes)
+:Project stored in MongoDB;
+
+|QA Tester|
+:Sign in with password and emailed code
+(any role);
+:Open /qa and choose the project;
+repeat
+  :Select a scenario and follow its steps;
+  :Set status: passed, failed or blocked;
+  if (Failed or blocked?) then (yes)
+    :Add a note or attach evidence;
+  else (no)
+  endif
+  |System|
+  :Autosave the result;
+  if (Saved?) then (no)
+    |QA Tester|
+    :Retry, or reload if another
+    session saved first;
+  else (yes)
+  endif
+  |QA Tester|
+repeat while (Any scenario incomplete?) is (yes) not (no)
+:Enter tester name and submit;
+|System|
+:Check the run is complete;
+:Save, set submission time
+and lock the results;
+|QA Tester|
+if (Export the report?) then (yes)
+  :Download HTML or print to PDF;
+else (no)
+endif
+if (Test again?) then (yes)
+  :Start a new run
+  (a copy with empty results);
+  note right
+    Testing then repeats
+    on the new copy.
+  end note
+else (no)
+endif
+stop
+@enduml

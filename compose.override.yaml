@@ -1,0 +1,47 @@
+# Local setup: adds an HTTPS address and a test inbox for this machine.
+# MongoDB is the existing salam-store-test container, published on host port 27018
+# (see MONGODB_URI in .env). It must be running before this app starts.
+# Docker Compose loads this file automatically together with compose.yaml.
+# On a company server, leave it out: docker compose -f compose.yaml up -d
+services:
+  qa:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # Sign-in sessions, codes and limits (see REDIS_URL in .env). Reachable only from the other containers.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Test inbox for sign-in codes: http://localhost:8025
+  # Messages stay on this computer. Change SMTP_URL in .env to send real email.
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+
+  https:
+    image: caddy:2-alpine
+    depends_on: [qa]
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - ./deploy/local/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+  caddy-data:
