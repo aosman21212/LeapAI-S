@@ -55,6 +55,7 @@ LOCAL TESTING WITH DOCKER
 1. Put the settings above in a file named .env in this folder. Use:
      LEAP_QA_ORIGIN=https://localhost:8443
      SMTP_URL=smtp://mailpit:1025
+     LEAP_QA_NOTIFICATIONS=off
      REDIS_URL=redis://redis:6379
      COMPOSE_PROFILES=mongo
      MONGODB_URI=mongodb://mongo:27017/leapai_qa
@@ -63,7 +64,9 @@ LOCAL TESTING WITH DOCKER
 2. Run: docker compose up -d --build
 3. Open https://localhost:8443/qa and choose Create an account.
    The browser warns about the local certificate the first time.
-4. Read emails and codes at http://localhost:8025. They stay on this computer.
+4. Optional: to read emails and codes at http://localhost:8025, set
+   COMPOSE_PROFILES=mongo,mail and run step 2 again. Without a mail server,
+   Forgot password does not work.
 
 LEAP_QA_SIGNUP_CODE=off skips the emailed code at sign-up. It works only on
 localhost. Forgot password always sends a code.

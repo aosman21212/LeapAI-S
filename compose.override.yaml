@@ -1,4 +1,4 @@
-# Local setup: adds an HTTPS address and a test inbox for this machine.
+# Local setup: adds an HTTPS address and an optional test inbox for this machine.
 # MONGODB_URI in .env chooses the database. COMPOSE_PROFILES=mongo also starts the one below.
 # Docker Compose loads this file automatically together with compose.yaml.
 # On a company server, leave it out: docker compose -f compose.yaml up -d
@@ -32,10 +32,11 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # Test inbox for sign-in codes: http://localhost:8025
+  # Optional test inbox, started only with mail in COMPOSE_PROFILES: http://localhost:8025
   # Messages stay on this computer. Change SMTP_URL in .env to send real email.
   mailpit:
     image: axllent/mailpit
+    profiles: [mail]
     ports:
       - "127.0.0.1:8025:8025"
     restart: unless-stopped

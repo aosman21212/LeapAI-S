@@ -27,11 +27,12 @@ MONGODB_URI=mongodb://mongo:27017/leapai_qa
 REDIS_URL=redis://redis:6379
 LEAP_QA_SUPERADMINS=you@example.com
 LEAP_QA_SIGNUP_CODE=off
+LEAP_QA_NOTIFICATIONS=off
 SMTP_URL=smtp://mailpit:1025
 MAIL_FROM=LeapAI QA <qa@example.com>
 ```
 
-`COMPOSE_PROFILES=mongo` starts a local MongoDB with the app. It has no password, so use it only for local testing. To use your own MongoDB, remove that line and change `MONGODB_URI`.
+`COMPOSE_PROFILES=mongo` starts a local MongoDB with the app. It has no password, so use it only for local testing. To use your own MongoDB, remove `mongo` from that line and change `MONGODB_URI`.
 
 Never commit `.env`. It holds private settings.
 
@@ -48,7 +49,20 @@ The first start can take a few minutes. The app is ready when <http://127.0.0.1:
 1. Open <https://localhost:8443/qa>. The browser warns about the local certificate the first time. Continue to the site.
 2. Choose **Create an account** and use the email from `LEAP_QA_SUPERADMINS`. That account is the Superadmin.
 
-Emails sent by the app, such as password reset codes, appear at <http://localhost:8025>. They stay on your computer. The inbox is empty at first, because creating an account with these settings sends no email.
+## Emails (optional)
+
+You can sign up, sign in and test projects without email. Only **Forgot password** codes and project notifications need it. Until you set it up, **Forgot password** shows an error.
+
+To read the emails in a test inbox on your computer, change these lines in `.env`:
+
+```ini
+COMPOSE_PROFILES=mongo,mail
+LEAP_QA_NOTIFICATIONS=on
+```
+
+Then run `docker compose up -d` and open <http://localhost:8025>. The inbox stays empty until the app sends something.
+
+To send real emails instead, leave out `mail` and set `SMTP_URL` and `MAIL_FROM` to your mail server and sender address. The app needs both lines to start, even when you don't use email.
 
 ## Everyday commands
 
@@ -77,8 +91,8 @@ To let other people sign up, set `LEAP_QA_EMAIL_DOMAINS=example.com` in `.env`. 
 - **The page shows "HTTP ERROR 502":** the app is still starting or has stopped. Wait a minute and reload. If it stays, run `docker compose ps -a` and `docker compose logs qa`.
 - **The log says "MongoDB startup failed":** the app can't reach the database. Check that `.env` has the `COMPOSE_PROFILES` and `MONGODB_URI` lines from step 2, then run `docker compose up -d --build`. On Linux, `host.docker.internal` can't reach a database that listens only on `127.0.0.1`.
 - **You are not a Superadmin:** check the spelling of your email in `LEAP_QA_SUPERADMINS`, then run `docker compose up -d` again.
-- **You forgot your password:** choose **Forgot password** and read the code at <http://localhost:8025>.
-- **A port is already in use:** the app uses 8443, 8025 and 8787. Stop the other program that uses the port.
+- **You forgot your password:** turn on the test inbox (see [Emails](#emails-optional)), choose **Forgot password** and read the code at <http://localhost:8025>.
+- **A port is already in use:** the app uses 8443 and 8787, and the test inbox uses 8025. Stop the other program that uses the port.
 
 ## Change the code
 
