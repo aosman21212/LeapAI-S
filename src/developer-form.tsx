@@ -12,7 +12,6 @@ import {
   Copy,
   Info,
   FileUp,
-  Send,
   Pencil,
 } from 'lucide-react';
 import {
@@ -34,7 +33,6 @@ type Props = {
   p: Project;
   update: (p: Project) => void;
   send: () => void;
-  busy: boolean;
   notice: (text: string) => void;
 };
 type Popup = {
@@ -74,7 +72,7 @@ export function Outline({ p }: { p: Project }) {
     </div>
   );
 }
-export function Developer({ p, update, send, busy, notice }: Props) {
+export function Developer({ p, update, send, notice }: Props) {
   const ar = useContext(Language),
     t = useText(),
     [show, setShow] = useState(false),
@@ -249,7 +247,7 @@ export function Developer({ p, update, send, busy, notice }: Props) {
                     </option>
                   ))}
                 </select>
-                <ChevronDown size={17} />
+                <ChevronDown size={16} />
               </span>
             </label>
             <hr />
@@ -311,7 +309,7 @@ export function Developer({ p, update, send, busy, notice }: Props) {
                       onClick={() => setShow(!show)}
                       aria-label={t('Show or hide password', 'إظهار كلمة المرور أو إخفاؤها')}
                     >
-                      {show ? <EyeOff size={17} /> : <Eye size={17} />}
+                      {show ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </span>
                 </label>
@@ -342,16 +340,10 @@ export function Developer({ p, update, send, busy, notice }: Props) {
                 {t('Use cases', 'حالات الاستخدام')}
                 <span className="counter">{cases.length}</span>
               </h2>
-              <div className="flex wrap">
-                <button type="button" className="link" onClick={() => setImporting(true)}>
-                  <FileUp size={17} />
-                  {t('Import', 'استيراد')}
-                </button>
-                <button type="button" className="link" onClick={() => openCase()}>
-                  <Plus size={17} />
-                  {t('Add use case', 'إضافة حالة استخدام')}
-                </button>
-              </div>
+              <button type="button" className="link" onClick={() => setImporting(true)}>
+                <FileUp size={16} />
+                {t('Import from Excel or CSV', 'استيراد من Excel أو CSV')}
+              </button>
             </div>
             {!cases.length && (
               <p className="dev-empty">
@@ -455,22 +447,16 @@ export function Developer({ p, update, send, busy, notice }: Props) {
                     className="link"
                     onClick={() => openScenario(c, blankScenario(), t('Add scenario', 'إضافة سيناريو'))}
                   >
-                    <Plus size={17} />
+                    <Plus size={16} />
                     {t('Add scenario', 'إضافة سيناريو')}
                   </button>
                 </div>
               </article>
             ))}
-            <div className="flex between wrap">
-              <button type="button" className="btn" onClick={() => openCase()}>
-                <Plus size={17} />
-                {t('Add use case', 'إضافة حالة استخدام')}
-              </button>
-              <button type="submit" className="btn primary" disabled={busy}>
-                <Send size={17} />
-                {t('Send to QA', 'إرسال للجودة')}
-              </button>
-            </div>
+            <button type="button" className="btn" onClick={() => openCase()}>
+              <Plus size={16} />
+              {t('Add use case', 'إضافة حالة استخدام')}
+            </button>
           </section>
         </div>
       </form>

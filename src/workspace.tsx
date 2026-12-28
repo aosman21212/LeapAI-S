@@ -442,6 +442,7 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
       <div className="app" dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'}>
         <Shell
           page={dev ? 'developer' : 'qa'}
+          wide={!dev && !selected}
           title={
             dev
               ? draft?.revision
@@ -474,11 +475,11 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
             selected && (
               <>
                 <button
-                  className="btn soft"
+                  className="btn"
                   disabled={uploading || busy}
                   onClick={() => void switchProject()}
                 >
-                  <ArrowLeftRight size={17} />
+                  <ArrowLeftRight size={16} />
                   {t('Switch project', 'تغيير المشروع')}
                 </button>
                 <button className="link" onClick={() => show('access')}>
@@ -492,7 +493,7 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
             dev ? (
               <>
                 <button className="btn" onClick={() => void browse('projects')}>
-                  <FolderOpen size={17} />
+                  <FolderOpen size={16} />
                   {t('Projects', 'المشاريع')}
                 </button>
                 <button type="submit" form="project-form" disabled={busy || !draft} className="btn primary">
@@ -513,7 +514,7 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                   disabled={uploading || loading || busy}
                   onClick={() => void browse('reports')}
                 >
-                  <FileText size={17} />
+                  <FileText size={16} />
                   {t('Reports', 'التقارير')}
                 </button>
                 {selected && (
@@ -522,7 +523,7 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                     onClick={openSubmit}
                     disabled={uploading || loading || busy}
                   >
-                    {locked ? <Download size={17} /> : <Send size={16} />}
+                    {locked ? <Download size={16} /> : <Send size={16} />}
                     {locked ? t('Export report', 'تصدير التقرير') : t('Submit results', 'إرسال النتائج')}
                   </button>
                 )}
@@ -550,7 +551,6 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
             draft && (
               <Developer
                 p={draft}
-                busy={busy}
                 notice={notice}
                 update={(v) => {
                   draftDirty.current = true;
@@ -576,10 +576,10 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                   );
                   notice(
                     archivedAt === null
-                      ? t('Project deleted.', 'حُذف المشروع.')
+                      ? t('Project deleted', 'حُذف المشروع')
                       : archivedAt
                         ? t('Project archived. Testers no longer see it.', 'أُرشف المشروع، ولم يعد ظاهرًا للمختبِرين.')
-                        : t('Project restored.', 'استُعيد المشروع.'),
+                        : t('Project restored', 'استُعيد المشروع'),
                   );
                 }}
               />
@@ -594,7 +594,7 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                     <bdi>{p.tester}</bdi> · {when(p.submittedAt)}
                   </span>
                   <button className="link" onClick={() => show('newrun')}>
-                    <RefreshCw size={15} />
+                    <RefreshCw size={16} />
                     {t('New test run', 'جولة اختبار جديدة')}
                   </button>
                 </div>
@@ -636,8 +636,8 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                   className="project-search"
                   placeholder={
                     reportList
-                      ? t('Search reports…', 'ابحث في التقارير…')
-                      : t('Search projects…', 'ابحث في المشاريع…')
+                      ? t('Search reports', 'البحث في التقارير')
+                      : t('Search projects', 'البحث في المشاريع')
                   }
                   value={search}
                   onChange={(e) => query(e.target.value)}
@@ -659,19 +659,18 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                             </strong>
                             <small>
                               {k.id === sampleId ? t('Sample · ', 'تجريبي · ') : ''}
-                              {k.submittedAt
-                                ? k.tester + ' · ' + when(k.submittedAt)
-                                : kindText(ar)[k.type] +
-                                  ' · ' +
-                                  k.done +
-                                  '/' +
-                                  k.count +
-                                  t(' tested', ' مكتمل')}
+                              <bdi>{k.submittedAt ? k.tester : kindText(ar)[k.type]}</bdi>
+                              {' · '}
+                              <bdi>
+                                {k.submittedAt
+                                  ? when(k.submittedAt)
+                                  : t(k.done + ' of ' + k.count + ' tested', 'تم اختبار ' + k.done + ' من ' + k.count)}
+                              </bdi>
                             </small>
                           </div>
                           {dev ? (
                             <span className="option-end">
-                              {copy ? <Copy size={15} /> : <Pencil size={15} />}
+                              {copy ? <Copy size={16} /> : <Pencil size={16} />}
                               {copy ? t('Copy', 'نسخ') : t('Edit', 'تعديل')}
                             </span>
                           ) : (
@@ -689,7 +688,7 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                             'Reports appear here after you submit a test run.',
                             'ستظهر التقارير هنا بعد إرسال نتائج الاختبار.',
                           )
-                        : t('No matches found.', 'لا توجد نتائج مطابقة.')}
+                        : t('No matches found', 'لا توجد نتائج مطابقة')}
                     </div>
                   )}
                 </div>
@@ -762,11 +761,11 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                       show(null);
                     }}
                   >
-                    <Plus size={17} />
+                    <Plus size={16} />
                     {t('New project', 'مشروع جديد')}
                   </button>
                   <a className="btn primary" href={projectUrl(draft.id)}>
-                    <FlaskConical size={17} />
+                    <FlaskConical size={16} />
                     {t('Open in QA', 'فتح في الجودة')}
                   </a>
                 </div>
@@ -839,7 +838,7 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                       {t('Cancel', 'إلغاء')}
                     </button>
                     <button disabled={!tester.trim() || busy} className="btn primary">
-                      <Send size={17} />
+                      <Send size={16} />
                       {t('Submit results', 'إرسال النتائج')}
                     </button>
                   </div>
@@ -867,13 +866,13 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                 </p>
                 <div className="modal-actions">
                   <button className="btn" disabled={busy} onClick={() => void download('print')}>
-                    <Printer size={17} />
+                    <Printer size={16} />
                     {t('Print / Save PDF', 'طباعة أو حفظ PDF')}
                   </button>
                   {action(
                     t('Download HTML', 'تنزيل HTML'),
                     () => void download('html'),
-                    <Download size={17} />,
+                    <Download size={16} />,
                   )}
                 </div>
               </>

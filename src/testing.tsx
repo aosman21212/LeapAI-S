@@ -1,4 +1,4 @@
-import { useContext, useState, useRef, useEffect, type DragEvent } from 'react';
+import { useContext, useState, useRef, useEffect, type DragEvent, type KeyboardEvent } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -17,7 +17,7 @@ import {
   CheckCheck,
   LoaderCircle,
 } from 'lucide-react';
-import { Language, KindIcon, useText, statusText, StatusIcon } from './shared';
+import { Language, KindIcon, useText, statusText, StatusIcon, Tallies } from './shared';
 import {
   scenarios,
   emptyResult,
@@ -33,64 +33,68 @@ import {
   type Evidence,
 } from './model';
 
-function Progress({ p }: { p: Project }) {
+function Progress({ p, active, select, uploading }: ListProps & { uploading: boolean }) {
   const all = scenarios(p),
     n = all.length,
     ar = useContext(Language),
-    t = useText();
-  const counts = statuses.map((s) => all.filter((x) => (p.results[x.id] || emptyResult).status === s).length);
-  const done = n - counts[3],
-    percent = Math.round((done * 100) / n);
-  let offset = 0;
+    t = useText(),
+    labels = statusText(ar);
+  const statusOf = (id: string) => (p.results[id] || emptyResult).status;
+  const counts = Object.fromEntries(
+    statuses.map((s) => [s, all.filter((x) => statusOf(x.id) === s).length]),
+  ) as Record<Status, number>;
+  const done = n - counts.untested;
+  const track = useRef<HTMLDivElement>(null);
+  // Long tracks scroll. Keep the open scenario visible without moving the page.
+  useEffect(() => {
+    const box = track.current!,
+      cell = box.querySelector<HTMLElement>('[aria-current]');
+    if (cell && box.scrollHeight > box.clientHeight)
+      box.scrollTop = cell.offsetTop - (box.clientHeight - cell.offsetHeight) / 2;
+  }, [active]);
+  // The track is one tab stop. Arrow keys move between scenarios.
+  function move(e: KeyboardEvent<HTMLDivElement>) {
+    const step = { ArrowRight: ar ? -1 : 1, ArrowLeft: ar ? 1 : -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = all.findIndex((s) => s.id === active) + step;
+    if (uploading || !all[next]) return;
+    (e.currentTarget.children[next] as HTMLElement).focus();
+    select(all[next].id);
+  }
   return (
-    <section className="card stats" aria-label={t('Test progress', 'تقدّم الاختبار')}>
-      <div className="progress">
-        <div className="ring">
-          <svg viewBox="0 0 80 80" aria-hidden>
-            {counts.map((v, i) => {
-              const len = (v * 100) / n,
-                gap = v === n ? 0 : Math.min(1.18, len * 0.12);
-              const start = offset;
-              offset += len;
-              return v ? (
-                <circle
-                  key={i}
-                  cx="40"
-                  cy="40"
-                  r="35.5"
-                  fill="none"
-                  pathLength="100"
-                  strokeWidth="8"
-                  strokeDasharray={String(len - gap) + ' ' + String(100 - len + gap)}
-                  strokeDashoffset={-start - gap / 2}
-                  className={statuses[i]}
-                />
-              ) : null;
-            })}
-          </svg>
-          <b dir="ltr">{percent}%</b>
-        </div>
-        <div>
-          <strong>{t('Test progress', 'تقدّم الاختبار')}</strong>
-          <span>
-            {t(
-              done + ' of ' + n + (n === 1 ? ' scenario tested' : ' scenarios tested'),
-              'تم اختبار ' + done + ' من ' + n + ' سيناريو',
-            )}
-          </span>
-        </div>
+    <section className="card run-card" aria-label={t('Test progress', 'تقدّم الاختبار')}>
+      <div className="run-head">
+        <p>
+          <strong>{t(done + ' of ' + n, done + ' من ' + n)}</strong>{' '}
+          {t(n === 1 ? 'scenario tested' : 'scenarios tested', 'سيناريو تم اختباره')}
+        </p>
+        <Tallies counts={counts} />
       </div>
-      {statuses.map((s, i) => (
-        <div key={s} className={'metric ' + s}>
-          <span className="metric-icon">
-            <StatusIcon status={s} size={20} />
-          </span>
-          <div>
-            <b>{counts[i]}</b>
-            <span>{statusText(ar)[s]}</span>
-          </div>
-        </div>
-      ))}
+      <div
+        ref={track}
+        className={'track large run' + (n > 48 ? ' many' : '')}
+        role="group"
+        aria-label={t('Scenarios', 'السيناريوهات')}
+        onKeyDown={move}
+      >
+        {all.map((s, i) => {
+          const status = statusOf(s.id),
+            label = formattedId(i) + ' · ' + s.title + ' · ' + labels[status];
+          return (
+            <button
+              key={s.id}
+              className={'cell ' + status + (s.group !== all[i - 1]?.group ? ' first' : '')}
+              aria-label={label}
+              title={label}
+              aria-current={s.id === active ? 'step' : undefined}
+              tabIndex={s.id === active ? 0 : -1}
+              disabled={uploading}
+              onClick={() => select(s.id)}
+            />
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -136,16 +140,16 @@ export function CaseList({ p, active, select }: ListProps) {
         </h2>
         <div className="flex search-bar">
           <label className="searchbox">
-            <Search size={17} />
+            <Search size={16} />
             <input
               value={q}
               onChange={(e) => query(e.target.value)}
-              placeholder={t('Search scenarios…', 'ابحث في السيناريوهات…')}
+              placeholder={t('Search', 'بحث')}
               aria-label={t('Search scenarios', 'البحث في السيناريوهات')}
             />
             {q && (
               <button aria-label={t('Clear', 'مسح')} className="quiet icon" onClick={() => query('')}>
-                <X size={15} />
+                <X size={16} />
               </button>
             )}
           </label>
@@ -156,7 +160,7 @@ export function CaseList({ p, active, select }: ListProps) {
               aria-expanded={filters}
               onClick={() => showFilters(!filters)}
             >
-              <SlidersHorizontal size={17} />
+              <SlidersHorizontal size={16} />
             </button>
             {filters && (
               <>
@@ -189,7 +193,7 @@ export function CaseList({ p, active, select }: ListProps) {
         {filter !== 'all' && (
           <button className="filter" onClick={() => setFilter('all')}>
             {statusText(ar)[filter]}
-            <X size={14} />
+            <X size={16} />
           </button>
         )}
       </div>
@@ -213,7 +217,7 @@ export function CaseList({ p, active, select }: ListProps) {
                 setOpen(next);
               }}
             >
-              {showing ? <FolderOpen size={19} /> : <Folder size={19} />}
+              {showing ? <FolderOpen size={16} /> : <Folder size={16} />}
               <span className="grow">
                 <bdi>{g.title}</bdi>
               </span>
@@ -238,7 +242,7 @@ export function CaseList({ p, active, select }: ListProps) {
                       <StatusIcon status={r.status} size={18} />
                       <span className="sr">{statusText(ar)[r.status]}</span>
                       <bdi>{s.title}</bdi>
-                      {needsEvidence(r) && <Paperclip className="blocked" size={14} />}
+                      {needsEvidence(r) && <Paperclip className="blocked" size={16} />}
                     </button>
                   );
                 })}
@@ -336,7 +340,7 @@ export function TestDesk(props: TestProps) {
   const note = t('Tester notes', 'ملاحظات المختبِر');
   return (
     <>
-      <Progress p={p} />
+      <Progress p={p} active={active} select={select} uploading={uploading} />
       <section className="card detail">
         <div className="detail-title">
           <div className="flex between">
@@ -345,7 +349,7 @@ export function TestDesk(props: TestProps) {
                 {formattedId(i)}
               </span>
               <span className={'status ' + r.status}>
-                <StatusIcon status={r.status} size={14} />
+                <StatusIcon status={r.status} size={16} />
                 {statusText(ar)[r.status]}
               </span>
             </div>
@@ -403,7 +407,7 @@ export function TestDesk(props: TestProps) {
                   <h3>{t('Test result', 'نتيجة الاختبار')}</h3>
                   {r.status !== 'untested' && (
                     <button className="link reset" onClick={() => change({ status: 'untested' })}>
-                      <RotateCcw size={14} />
+                      <RotateCcw size={16} />
                       {t('Reset status', 'إعادة تعيين الحالة')}
                     </button>
                   )}
@@ -527,7 +531,7 @@ export function TestDesk(props: TestProps) {
         {!locked && (
           <div className="detail-foot flex between">
             <small className="flex" aria-live="polite">
-              {saving ? <LoaderCircle className="spin" size={16} /> : !failed && <CheckCheck size={17} />}
+              {saving ? <LoaderCircle className="spin" size={16} /> : !failed && <CheckCheck size={16} />}
               {failed
                 ? t('Changes not saved', 'لم تُحفظ التغييرات')
                 : saving

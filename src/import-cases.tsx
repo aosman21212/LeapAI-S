@@ -101,7 +101,7 @@ export function ImportCases({ add, close }: { add: (cases: UseCase[]) => void; c
           {t('Cancel', 'إلغاء')}
         </button>
         <label className="btn primary file-button">
-          {busy ? <LoaderCircle size={17} className="spin" /> : <FileSpreadsheet size={17} />}
+          {busy ? <LoaderCircle size={16} className="spin" /> : <FileSpreadsheet size={16} />}
           {t('Choose file', 'اختيار ملف')}
           <input
             type="file"

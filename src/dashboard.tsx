@@ -1,12 +1,25 @@
 import { useContext, useEffect, useState } from 'react';
 import { AlertCircle, FlaskConical, FolderOpen, LoaderCircle, RefreshCw } from 'lucide-react';
-import type { Status, Summary } from './model';
+import { countOf, statuses, type Status, type Summary } from './model';
 import { projectUrl } from './project-picker';
-import { dateLocale, KindIcon, kindText, Language, ProjectState, StatusIcon, statusText, useText } from './shared';
+import {
+  dateLocale,
+  KindIcon,
+  kindText,
+  Language,
+  ProjectState,
+  ResultTrack,
+  StatusIcon,
+  statusText,
+  Tallies,
+  useText,
+} from './shared';
 import { call, HelpContent, HelpModal, Shell, useLanguage } from './shell';
 
-const order: Status[] = ['passed', 'failed', 'blocked', 'untested'];
-const amount = (p: Summary, status: Status) => (status === 'untested' ? p.count - p.done : p[status]);
+const countsOf = (projects: Summary[]) =>
+  Object.fromEntries(
+    statuses.map((s) => [s, projects.reduce((sum, p) => sum + countOf(p, s), 0)]),
+  ) as Record<Status, number>;
 
 export default function Dashboard() {
   const [ar, switchLanguage] = useLanguage(),
@@ -28,6 +41,7 @@ export default function Dashboard() {
       <div className="app" dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'}>
         <Shell
           page="dashboard"
+          wide
           title={t('Dashboard', 'لوحة النتائج')}
           switchLanguage={switchLanguage}
           help={() => setHelp(true)}
@@ -101,39 +115,43 @@ function Results({ projects }: { projects: Summary[] }) {
     open: t('Needs testing', 'بانتظار الاختبار'),
     submitted: t('Submitted', 'المُرسلة'),
   };
-  const sum = (status: Status) => visible.reduce((total, p) => total + amount(p, status), 0);
+  const counts = countsOf(visible),
+    total = visible.reduce((sum, p) => sum + p.count, 0),
+    open = visible.filter((p) => !p.submittedAt).length;
   return (
     <>
-      <div
-        className="picker-filters dash-filters"
-        role="group"
-        aria-label={t('Project status', 'حالة المشروع')}
-      >
-        {(['all', 'open', 'submitted'] as const).map((key) => (
-          <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
-            {filters[key]}
-          </button>
-        ))}
+      <div className="dash-bar">
+        <div className="picker-filters" role="group" aria-label={t('Project status', 'حالة المشروع')}>
+          {(['all', 'open', 'submitted'] as const).map((key) => (
+            <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+              {filters[key]}
+            </button>
+          ))}
+        </div>
+        <p role="status">
+          {t(
+            visible.length + (visible.length === 1 ? ' project' : ' projects'),
+            'عدد المشاريع: ' + visible.length,
+          )}
+          {filter === 'all' &&
+            ' · ' +
+              t(open + (open === 1 ? ' needs testing' : ' need testing'), 'بانتظار الاختبار: ' + open)}
+        </p>
       </div>
-      <dl className="dash-totals">
-        <div className="card">
-          <dt>{t('Projects', 'المشاريع')}</dt>
-          <dd>{visible.length}</dd>
-        </div>
-        <div className="card">
-          <dt>{filters.open}</dt>
-          <dd>{visible.filter((p) => !p.submittedAt).length}</dd>
-        </div>
-        {order.map((status) => (
-          <div className="card" key={status}>
-            <dt>
-              <StatusIcon status={status} size={16} />
-              {labels[status]}
-            </dt>
-            <dd>{sum(status)}</dd>
+      {total > 0 && (
+        <section className="card overview" aria-label={t('All results', 'مجمل النتائج')}>
+          <div className="overview-head">
+            <div>
+              <p>{t('Scenarios tested', 'السيناريوهات المختبَرة')}</p>
+              <strong>
+                {total - counts.untested} <span>{t('of ', 'من ') + total}</span>
+              </strong>
+            </div>
+            <Tallies counts={counts} />
           </div>
-        ))}
-      </dl>
+          <ResultTrack counts={counts} large />
+        </section>
+      )}
       <div className="card">
         <table className="dash-table">
           <caption className="sr">
@@ -143,7 +161,7 @@ function Results({ projects }: { projects: Summary[] }) {
             <tr>
               <th scope="col">{t('Project', 'المشروع')}</th>
               <th scope="col">{t('Results', 'النتائج')}</th>
-              {order.map((status) => (
+              {statuses.map((status) => (
                 <th scope="col" className="number" key={status}>
                   {labels[status]}
                 </th>
@@ -160,16 +178,18 @@ function Results({ projects }: { projects: Summary[] }) {
                     <span>
                       <bdi>{p.name}</bdi>
                       <small>
-                        {types[p.type]}
+                        <bdi>{types[p.type]}</bdi>
                         {p.submittedAt && (
                           <>
                             {' · '}
                             <bdi>{p.tester}</bdi>
                             {' · '}
-                            {new Date(p.submittedAt).toLocaleDateString(
-                              dateLocale(ar),
-                              { dateStyle: 'medium' },
-                            )}
+                            <bdi>
+                              {new Date(p.submittedAt).toLocaleDateString(
+                                dateLocale(ar),
+                                { dateStyle: 'medium' },
+                              )}
+                            </bdi>
                           </>
                         )}
                       </small>
@@ -177,23 +197,16 @@ function Results({ projects }: { projects: Summary[] }) {
                   </a>
                 </th>
                 <td className="bar-cell">
-                  <div className="result-bar" aria-hidden>
-                    {order
-                      .filter((status) => amount(p, status))
-                      .map((status) => (
-                        <span
-                          key={status}
-                          className={status}
-                          style={{ flexGrow: amount(p, status) }}
-                          title={labels[status] + ': ' + amount(p, status) + ' / ' + p.count}
-                        />
-                      ))}
-                  </div>
+                  <ResultTrack counts={countsOf([p])} />
                 </td>
-                {order.map((status) => (
-                  <td className="number" key={status} title={labels[status]}>
-                    <StatusIcon status={status} size={15} />
-                    {amount(p, status)}
+                {statuses.map((status) => (
+                  <td
+                    className={'number ' + status + (countOf(p, status) ? '' : ' none')}
+                    key={status}
+                    title={labels[status]}
+                  >
+                    <StatusIcon status={status} size={16} />
+                    {countOf(p, status)}
                   </td>
                 ))}
                 <td className="state-cell">

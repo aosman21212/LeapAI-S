@@ -88,7 +88,7 @@ export function HeaderTools({ switchLanguage, help }: { switchLanguage: () => vo
   return (
     <div className="header-tools">
       <button className="language" onClick={switchLanguage} lang={ar ? 'en' : 'ar'}>
-        <Globe size={17} />
+        <Globe size={16} />
         <span>{ar ? 'English' : 'العربية'}</span>
       </button>
       <button className="btn icon" onClick={help} aria-label={t('Help', 'المساعدة')}>
@@ -140,7 +140,7 @@ function AccountMenu() {
                 setDark(!dark);
               }}
             >
-              {dark ? <Sun size={17} /> : <Moon size={17} />}
+              {dark ? <Sun size={16} /> : <Moon size={16} />}
               {dark ? t('Light theme', 'المظهر الفاتح') : t('Dark theme', 'المظهر الداكن')}
             </button>
             {notify !== undefined && (
@@ -153,7 +153,7 @@ function AccountMenu() {
                   );
                 }}
               >
-                <Bell size={17} />
+                <Bell size={16} />
                 <span className="grow">{t('Email notifications', 'إشعارات البريد')}</span>
                 <small>{notify ? t('On', 'مفعّلة') : t('Off', 'متوقفة')}</small>
               </button>
@@ -161,11 +161,11 @@ function AccountMenu() {
             {account && (
               <>
                 <button onClick={() => show('password')}>
-                  <KeyRound size={17} />
+                  <KeyRound size={16} />
                   {t('Change password', 'تغيير كلمة المرور')}
                 </button>
                 <button onClick={() => show('everywhere')}>
-                  <MonitorX size={17} />
+                  <MonitorX size={16} />
                   {t('Sign out of all devices', 'تسجيل الخروج من جميع الأجهزة')}
                 </button>
               </>
@@ -179,7 +179,7 @@ function AccountMenu() {
                   );
                 }}
               >
-                <LogOut size={17} className="flip" />
+                <LogOut size={16} className="flip" />
                 {t('Sign out', 'تسجيل الخروج')}
               </button>
             )}
@@ -201,13 +201,15 @@ type ShellProps = {
   sidebar?: ReactNode;
   // Changing this value closes the mobile drawer, for example after picking a scenario.
   drawerKey?: string;
+  // Lists and tables use more width than forms and test steps.
+  wide?: boolean;
   switchLanguage: () => void;
   help: () => void;
   navigate?: (e: MouseEvent, href: string) => void;
   children: ReactNode;
 };
 export function Shell(props: ShellProps) {
-  const { page, title, lead, actions, sidebar, drawerKey, navigate, children } = props;
+  const { page, title, lead, actions, sidebar, drawerKey, wide, navigate, children } = props;
   const account = useContext(CurrentAccount),
     t = useText();
   const [drawer, setDrawer] = useState(false);
@@ -302,7 +304,7 @@ export function Shell(props: ShellProps) {
           {actions && <div className="actions">{actions}</div>}
           <HeaderTools {...props} />
         </header>
-        <main>{children}</main>
+        <main className={wide ? 'wide' : undefined}>{children}</main>
       </div>
     </div>
   );

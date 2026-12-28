@@ -119,6 +119,7 @@ const assets = new Set([
   '/app.js',
   '/app.css',
   '/leapai.webp',
+  '/leapai-dark.webp',
   '/mark.png',
   '/wix-madefor-display.woff2',
   '/instrument-sans.woff2',

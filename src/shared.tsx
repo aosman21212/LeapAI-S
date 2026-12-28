@@ -14,7 +14,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react';
-import type { Kind, Status, Summary } from './model';
+import { statuses, type Kind, type Status, type Summary } from './model';
 export function remember(key: string, v: string) {
   try {
     localStorage.setItem('leapqa-' + key, v);
@@ -49,7 +49,7 @@ export function ProjectState({ p }: { p: Summary }) {
   return (
     <span className={'picker-state ' + (p.submittedAt ? 'submitted' : p.done ? 'started' : '')}>
       {p.submittedAt
-        ? t('Submitted', 'المُرسلة')
+        ? t('Submitted', 'مُرسل')
         : p.done
           ? t('In progress', 'قيد الاختبار')
           : t('Ready', 'جاهز')}
@@ -90,6 +90,46 @@ export function StatusIcon({
       strokeWidth={status === 'untested' ? 2 : 2.2}
       aria-hidden
     />
+  );
+}
+type Counts = Record<Status, number>;
+// One cell per scenario, grouped by result. Large totals become proportional segments.
+export function ResultTrack({ counts, large = false }: { counts: Counts; large?: boolean }) {
+  const labels = statusText(useContext(Language)),
+    total = statuses.reduce((sum, s) => sum + counts[s], 0),
+    share = total > (large ? 120 : 40);
+  return (
+    <div
+      className={'track' + (large ? ' large' : '') + (share ? ' share' : total > 48 ? ' many' : '')}
+      aria-hidden
+    >
+      {statuses.flatMap((s) =>
+        Array.from({ length: share ? Math.min(1, counts[s]) : counts[s] }, (_, i) => (
+          <span
+            key={s + i}
+            className={'cell ' + s}
+            style={share ? { flexGrow: counts[s] } : undefined}
+            title={labels[s] + ': ' + counts[s] + ' / ' + total}
+          />
+        )),
+      )}
+    </div>
+  );
+}
+export function Tallies({ counts }: { counts: Counts }) {
+  const labels = statusText(useContext(Language));
+  return (
+    <dl className="tallies">
+      {statuses.map((s) => (
+        <div key={s} className={s + (counts[s] ? '' : ' none')}>
+          <dt>
+            <StatusIcon status={s} size={16} />
+            {labels[s]}
+          </dt>
+          <dd>{counts[s]}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 export function KindIcon({ type, size = 20 }: { type: Kind; size?: number }) {
@@ -194,7 +234,7 @@ export function AccessItem({
         </button>
       )}
       <button className="quiet icon" onClick={copyText} aria-label={t('Copy', 'نسخ')}>
-        {copied ? <Check className="passed" size={18} /> : <Copy size={17} />}
+        {copied ? <Check className="passed" size={18} /> : <Copy size={16} />}
       </button>
     </div>
   );

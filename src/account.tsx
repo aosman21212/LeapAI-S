@@ -60,7 +60,7 @@ export function ChangePassword({ close }: { close: () => void }) {
               {t('Cancel', 'إلغاء')}
             </button>
             <button type="submit" className="btn primary" disabled={busy}>
-              {busy && <LoaderCircle size={17} className="spin" />}
+              {busy && <LoaderCircle size={16} className="spin" />}
               {t('Change password', 'تغيير كلمة المرور')}
             </button>
           </div>
@@ -100,7 +100,7 @@ export function SignOutEverywhere({ close }: { close: () => void }) {
             })
           }
         >
-          {busy && <LoaderCircle size={17} className="spin" />}
+          {busy && <LoaderCircle size={16} className="spin" />}
           {t('Sign out everywhere', 'تسجيل الخروج من الكل')}
         </button>
       </div>

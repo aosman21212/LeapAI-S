@@ -128,7 +128,7 @@ export function PasswordField(props: {
           {visible ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
       </span>
-      {fresh && <small id={id + '-hint'}>{t('At least 8 characters.', '8 أحرف على الأقل.')}</small>}
+      {fresh && <small id={id + '-hint'}>{t('At least 8 characters', '8 أحرف على الأقل')}</small>}
     </div>
   );
 }

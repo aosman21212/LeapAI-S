@@ -103,12 +103,15 @@ function Login({ done }: { done: (account: Account) => void }) {
     reset: t('Reset your password', 'إعادة تعيين كلمة المرور'),
   };
   const subtitles = {
-    signin: t('Access your Developer and QA Tester workspaces.', 'ادخل إلى مساحات عمل المطوّر ومختبِر الجودة.'),
-    signup: t(
-      'Start running and exporting QA scenarios with your team.',
-      'ابدأ تنفيذ سيناريوهات الجودة وتصديرها مع فريقك.',
+    signin: t(
+      'Publish test scenarios, run them and record the results',
+      'انشر سيناريوهات الاختبار ونفّذها وسجّل نتائجها',
     ),
-    reset: t('We will email you a 6-digit code.', 'سنرسل إليك رمزًا من 6 أرقام عبر البريد.'),
+    signup: t(
+      'Run test scenarios and export the report with your team',
+      'نفّذ سيناريوهات الاختبار وصدّر التقرير مع فريقك',
+    ),
+    reset: t('We will email you a 6-digit code', 'سنرسل إليك رمزًا من 6 أرقام عبر البريد'),
   };
   const buttons = {
     signin: t('Sign in', 'تسجيل الدخول'),
@@ -230,7 +233,7 @@ function Login({ done }: { done: (account: Account) => void }) {
         </>
       )}
       <button className="btn primary wide" type="submit" disabled={busy}>
-        {busy && <LoaderCircle size={17} className="spin" />}
+        {busy && <LoaderCircle size={16} className="spin" />}
         {!challenge
           ? buttons[mode]
           : mode === 'reset'
@@ -362,7 +365,7 @@ function Accounts({ settled }: { settled: () => void }) {
           </select>
         </label>
         <button className="btn primary" type="submit" disabled={busy || !list}>
-          <Plus size={17} />
+          <Plus size={16} />
           {t('Add user', 'إضافة مستخدم')}
         </button>
       </form>
@@ -491,7 +494,7 @@ export function Gate({ children }: { children: ReactNode }) {
       <CurrentAccount.Provider value={account}>
         <div className="app" dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'}>
           {managing ? (
-            <Shell page="users" title={t('Users', 'المستخدمون')} {...tools}>
+            <Shell page="users" wide title={t('Users', 'المستخدمون')} {...tools}>
               <Accounts
                 settled={() => setAccount((a) => a && { ...a, requests: Math.max(0, (a.requests || 0) - 1) })}
               />
@@ -499,7 +502,8 @@ export function Gate({ children }: { children: ReactNode }) {
           ) : (
             <div className="entry">
               <header>
-                <Brand />
+                {/* The sign-in card has the logo above it. */}
+                {(account || state !== 'login') && <Brand />}
                 <HeaderTools {...tools} />
               </header>
               <main>

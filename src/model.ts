@@ -83,6 +83,9 @@ export function summarize(p: Project): Summary {
     archivedAt: p.archivedAt || '',
   };
 }
+export function countOf(p: Summary, status: Status) {
+  return status === 'untested' ? p.count - p.done : p[status];
+}
 export const mimetypes = [
   'image/png',
   'image/jpeg',

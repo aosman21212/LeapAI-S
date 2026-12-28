@@ -10,9 +10,9 @@ import {
   SearchX,
   Trash2,
 } from 'lucide-react';
-import type { Summary } from './model';
+import { countOf, type Summary } from './model';
 import { sampleId } from './sample';
-import { dateLocale, KindIcon, Language, kindText, Modal, ProjectState, useText } from './shared';
+import { dateLocale, KindIcon, Language, kindText, Modal, ProjectState, ResultTrack, useText } from './shared';
 import { call, CurrentAccount, Failure } from './shell';
 
 export const projectUrl = (id: string) => '/qa?project=' + encodeURIComponent(id);
@@ -124,7 +124,7 @@ export function ProjectPicker({ projects, unavailable, changed }: Props) {
               {t('Cancel', 'إلغاء')}
             </button>
             <button className="btn delete" disabled={busy} onClick={() => void change(deleting, 'delete')}>
-              {busy ? <LoaderCircle size={17} className="spin" /> : <Trash2 size={17} />}
+              {busy ? <LoaderCircle size={16} className="spin" /> : <Trash2 size={16} />}
               {t('Delete permanently', 'حذف نهائي')}
             </button>
           </div>
@@ -142,7 +142,7 @@ export function ProjectPicker({ projects, unavailable, changed }: Props) {
           </p>
           {canPublish && (
             <a href="/developer" className="btn primary">
-              <Plus size={17} />
+              <Plus size={16} />
               {t('New project', 'مشروع جديد')}
             </a>
           )}
@@ -155,7 +155,7 @@ export function ProjectPicker({ projects, unavailable, changed }: Props) {
               <input
                 type="search"
                 aria-label={searchLabel}
-                placeholder={t('Search projects…', 'ابحث في المشاريع…')}
+                placeholder={t('Search', 'بحث')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -185,16 +185,18 @@ export function ProjectPicker({ projects, unavailable, changed }: Props) {
                     {p.id === sampleId && <span className="counter demo-badge">{t('Sample', 'تجريبي')}</span>}
                   </div>
                   <small>
-                    {types[p.type]}
+                    <bdi>{types[p.type]}</bdi>
                     {p.submittedAt && (
                       <>
                         {' · '}
                         <bdi>{p.tester}</bdi>
                         {' · '}
-                        {new Date(p.submittedAt).toLocaleString(dateLocale(ar), {
-                          dateStyle: 'medium',
-                          timeStyle: 'short',
-                        })}
+                        <bdi>
+                          {new Date(p.submittedAt).toLocaleString(dateLocale(ar), {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          })}
+                        </bdi>
                       </>
                     )}
                   </small>
@@ -203,9 +205,14 @@ export function ProjectPicker({ projects, unavailable, changed }: Props) {
                   <small>
                     {t(p.done + ' of ' + p.count + ' tested', 'تم اختبار ' + p.done + ' من ' + p.count)}
                   </small>
-                  <div aria-hidden="true">
-                    <span style={{ width: (p.done / p.count) * 100 + '%' }} />
-                  </div>
+                  <ResultTrack
+                    counts={{
+                      passed: p.passed,
+                      failed: p.failed,
+                      blocked: p.blocked,
+                      untested: countOf(p, 'untested'),
+                    }}
+                  />
                 </div>
                 <ProjectState p={p} />
                 <span className="picker-action flex" hidden={!!p.archivedAt && !p.submittedAt}>
@@ -214,34 +221,39 @@ export function ProjectPicker({ projects, unavailable, changed }: Props) {
                     : p.done
                       ? t('Continue', 'متابعة')
                       : t('Start testing', 'بدء الاختبار')}
-                  <ArrowRight size={17} className="flip" />
+                  <ArrowRight size={16} className="flip" />
                 </span>
               </a>
-              {canPublish && p.revision > 0 && (
+              {canPublish && (
+                // Stays in place without buttons, so every row lines up.
                 <div className="picker-manage">
-                  <button
-                    className="icon quiet"
-                    disabled={busy}
-                    title={p.archivedAt ? t('Restore', 'استعادة') : t('Archive', 'أرشفة')}
-                    aria-label={
-                      (p.archivedAt ? t('Restore', 'استعادة') : t('Archive', 'أرشفة')) + ' ' + p.name
-                    }
-                    onClick={() => void change(p, 'archive')}
-                  >
-                    {p.archivedAt ? <ArchiveRestore size={17} /> : <Archive size={17} />}
-                  </button>
-                  <button
-                    className="icon quiet danger"
-                    disabled={busy}
-                    title={t('Delete', 'حذف')}
-                    aria-label={t('Delete', 'حذف') + ' ' + p.name}
-                    onClick={() => {
-                      setProblem('');
-                      setDeleting(p);
-                    }}
-                  >
-                    <Trash2 size={17} />
-                  </button>
+                  {p.revision > 0 && (
+                    <>
+                      <button
+                        className="icon quiet"
+                        disabled={busy}
+                        title={p.archivedAt ? t('Restore', 'استعادة') : t('Archive', 'أرشفة')}
+                        aria-label={
+                          (p.archivedAt ? t('Restore', 'استعادة') : t('Archive', 'أرشفة')) + ' ' + p.name
+                        }
+                        onClick={() => void change(p, 'archive')}
+                      >
+                        {p.archivedAt ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+                      </button>
+                      <button
+                        className="icon quiet danger"
+                        disabled={busy}
+                        title={t('Delete', 'حذف')}
+                        aria-label={t('Delete', 'حذف') + ' ' + p.name}
+                        onClick={() => {
+                          setProblem('');
+                          setDeleting(p);
+                        }}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
