@@ -4,32 +4,26 @@ A workspace for manual testing, in English and Arabic. Developers publish projec
 
 ## Run it on your computer
 
-You need [Git](https://git-scm.com/) and [Docker Desktop](https://www.docker.com/products/docker-desktop/), with Docker running.
+You need [Git](https://git-scm.com/) and Docker, with Docker running:
+
+- **Windows or Mac:** [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- **Linux:** [Docker Engine](https://docs.docker.com/engine/install/) with the Compose plugin. If Docker reports a permission error, put `sudo` before the `docker` commands.
 
 ### 1. Get the code
 
 ```sh
-git clone https://github.com/LeapAI-SA/LeapAI-QA.git
-cd LeapAI-QA
+git clone https://github.com/aosman21212/LeapAI-S.git
+cd LeapAI-S
 ```
 
-### 2. Start MongoDB
-
-The app needs a MongoDB server, which is not included. If you don't have one, start it with Docker:
-
-```sh
-docker run -d --name leapai-mongo --restart unless-stopped -p 127.0.0.1:27017:27017 -v leapai-mongo-data:/data/db mongo:8
-```
-
-This database has no password. Use it only for local testing.
-
-### 3. Create the settings file
+### 2. Create the settings file
 
 Create a file named `.env` in the project folder. Replace `you@example.com` with your own email:
 
 ```ini
+COMPOSE_PROFILES=mongo
 LEAP_QA_ORIGIN=https://localhost:8443
-MONGODB_URI=mongodb://host.docker.internal:27017/leapai_qa
+MONGODB_URI=mongodb://mongo:27017/leapai_qa
 REDIS_URL=redis://redis:6379
 LEAP_QA_SUPERADMINS=you@example.com
 LEAP_QA_SIGNUP_CODE=off
@@ -37,20 +31,24 @@ SMTP_URL=smtp://mailpit:1025
 MAIL_FROM=LeapAI QA <qa@example.com>
 ```
 
+`COMPOSE_PROFILES=mongo` starts a local MongoDB with the app. It has no password, so use it only for local testing. To use your own MongoDB, remove that line and change `MONGODB_URI`.
+
 Never commit `.env`. It holds private settings.
 
-### 4. Start the app
+### 3. Start the app
 
 ```sh
 docker compose up -d --build
 ```
 
-### 5. Create your account
+The first start can take a few minutes. The app is ready when <http://127.0.0.1:8787/healthz> shows `{"status":"ok"}`.
+
+### 4. Create your account
 
 1. Open <https://localhost:8443/qa>. The browser warns about the local certificate the first time. Continue to the site.
 2. Choose **Create an account** and use the email from `LEAP_QA_SUPERADMINS`. That account is the Superadmin.
 
-Emails sent by the app, such as password reset codes, appear at <http://localhost:8025>. They stay on your computer.
+Emails sent by the app, such as password reset codes, appear at <http://localhost:8025>. They stay on your computer. The inbox is empty at first, because creating an account with these settings sends no email.
 
 ## Everyday commands
 
@@ -76,7 +74,8 @@ To let other people sign up, set `LEAP_QA_EMAIL_DOMAINS=example.com` in `.env`. 
 
 ## If something goes wrong
 
-- **The app keeps restarting:** run `docker compose logs qa`. The usual cause is that MongoDB is not running or `MONGODB_URI` is wrong.
+- **The page shows "HTTP ERROR 502":** the app is still starting or has stopped. Wait a minute and reload. If it stays, run `docker compose ps -a` and `docker compose logs qa`.
+- **The log says "MongoDB startup failed":** the app can't reach the database. Check that `.env` has the `COMPOSE_PROFILES` and `MONGODB_URI` lines from step 2, then run `docker compose up -d --build`. On Linux, `host.docker.internal` can't reach a database that listens only on `127.0.0.1`.
 - **You are not a Superadmin:** check the spelling of your email in `LEAP_QA_SUPERADMINS`, then run `docker compose up -d` again.
 - **You forgot your password:** choose **Forgot password** and read the code at <http://localhost:8025>.
 - **A port is already in use:** the app uses 8443, 8025 and 8787. Stop the other program that uses the port.

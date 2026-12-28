@@ -1,6 +1,5 @@
 # Local setup: adds an HTTPS address and a test inbox for this machine.
-# MongoDB is the existing salam-store-test container, published on host port 27018
-# (see MONGODB_URI in .env). It must be running before this app starts.
+# MONGODB_URI in .env chooses the database. COMPOSE_PROFILES=mongo also starts the one below.
 # Docker Compose loads this file automatically together with compose.yaml.
 # On a company server, leave it out: docker compose -f compose.yaml up -d
 services:
@@ -10,6 +9,15 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+
+  # Optional local database, started only with COMPOSE_PROFILES=mongo in .env.
+  # It has no password and is reachable only from the other containers.
+  mongo:
+    image: mongo:8
+    profiles: [mongo]
+    volumes:
+      - mongo-data:/data/db
+    restart: unless-stopped
 
   # Sign-in sessions, codes and limits (see REDIS_URL in .env). Reachable only from the other containers.
   redis:
@@ -43,5 +51,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  mongo-data:
   redis-data:
   caddy-data:

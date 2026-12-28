@@ -56,8 +56,10 @@ LOCAL TESTING WITH DOCKER
      LEAP_QA_ORIGIN=https://localhost:8443
      SMTP_URL=smtp://mailpit:1025
      REDIS_URL=redis://redis:6379
-   MongoDB is not included. Point MONGODB_URI at a server that is running.
-   For one on this computer, use host.docker.internal instead of localhost.
+     COMPOSE_PROFILES=mongo
+     MONGODB_URI=mongodb://mongo:27017/leapai_qa
+   The last two start a local MongoDB for testing. To use your own server,
+   leave out COMPOSE_PROFILES and change MONGODB_URI.
 2. Run: docker compose up -d --build
 3. Open https://localhost:8443/qa and choose Create an account.
    The browser warns about the local certificate the first time.
