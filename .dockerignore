@@ -1,6 +1,7 @@
 **
 !Dockerfile
 !api.mjs
+!start.mjs
 !server.mjs
 !storage-path.mjs
 !store.mjs

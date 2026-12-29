@@ -43,6 +43,7 @@ Optional settings:
   LEAP_QA_EMAIL_DOMAINS   Email domains that can sign up. If empty, only
                           Superadmins and people they add can sign in
   REDIS_URL               Keeps sessions and sign-in limits in Redis
+  LEAP_QA_SESSION_MINUTES Minutes without activity before sign-out. Default 15
   LEAP_QA_NOTIFICATIONS   on by default. off stops project emails
   Google and GitHub sign-in: see the IT guide
 
@@ -52,15 +53,9 @@ Optional settings:
 
 LOCAL TESTING WITH DOCKER
 
-1. Put the settings above in a file named .env in this folder. Use:
-     LEAP_QA_ORIGIN=https://localhost:8443
-     SMTP_URL=smtp://mailpit:1025
-     LEAP_QA_NOTIFICATIONS=off
-     REDIS_URL=redis://redis:6379
-     COMPOSE_PROFILES=mongo
-     MONGODB_URI=mongodb://mongo:27017/leapai_qa
-   The last two start a local MongoDB for testing. To use your own server,
-   leave out COMPOSE_PROFILES and change MONGODB_URI.
+1. Copy .env.example to .env and replace you@example.com with your email.
+   It starts a local MongoDB for testing. To use your own server, remove
+   mongo from COMPOSE_PROFILES and change MONGODB_URI.
 2. Run: docker compose up -d --build
 3. Open https://localhost:8443/qa and choose Create an account.
    The browser warns about the local certificate the first time.

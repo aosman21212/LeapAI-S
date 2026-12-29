@@ -19,6 +19,7 @@ Deploy the Node.js application and API together at the root of an internal HTTPS
 | `LEAP_QA_SUPERADMINS` | Email addresses of the first superadmins, separated by commas |
 | `LEAP_QA_EMAIL_DOMAINS` | Company email domains that can sign up. Exact match, no subdomains |
 | `LEAP_QA_SIGNUP_CODE` | Optional. Keep `on` (default). `off` skips the emailed code at sign-up, so anyone who can reach the site can claim an unregistered allowed address, including a superadmin's. The app starts with `off` only on a `localhost` origin |
+| `LEAP_QA_SESSION_MINUTES` | Optional. Minutes without activity before a person is signed out, from 5 to 720. Default `15` |
 | `LEAP_QA_NOTIFICATIONS` | `on` by default. Emails every User when a new project is published, and its publisher when results are submitted. Each person can turn their own emails off. `off` disables them for everyone |
 | `SMTP_URL` | Secret mail server address, for example `smtps://USER:PASSWORD@smtp.example.test` |
 | `MAIL_FROM` | Sender of the sign-in emails |
@@ -43,10 +44,10 @@ The API uses `projects` for projects, test scenarios, revisions, results and sub
 From the extracted directory, use Docker Compose v2. Set the environment through a secret manager or copy the template to a private `.env` file and edit it on the server. Restrict file access to the deployment account. Compose reads this file automatically. Use quiet validation to avoid printing the rendered secrets.
 
 ```sh
-docker compose config --quiet
-docker compose build qa
-docker compose up -d qa
-docker compose ps
+docker compose -f compose.yaml config --quiet
+docker compose -f compose.yaml build qa
+docker compose -f compose.yaml up -d qa
+docker compose -f compose.yaml ps
 curl -fsS http://127.0.0.1:8787/healthz
 ```
 
@@ -64,7 +65,7 @@ For a protected environment file instead, use `node --env-file=/etc/leapai-qa.en
 
 ## 3. Restrict access and verify
 
-- People sign in with an email and password. Sign-up and password reset also need a 6-digit code sent by email. Ten wrong passwords pause sign-in for that address for up to 15 minutes. Google and GitHub sign-in need no password or code and accept only addresses verified by the provider. The server needs outbound HTTPS to use them. A code lasts 10 minutes and allows five attempts. Each address can request one code a minute and five an hour. Sessions last 12 hours.
+- People sign in with an email and password. Sign-up and password reset also need a 6-digit code sent by email. Ten wrong passwords pause sign-in for that address for up to 15 minutes. Google and GitHub sign-in need no password or code and accept only addresses verified by the provider. The server needs outbound HTTPS to use them. A code lasts 10 minutes and allows five attempts. Each address can request one code a minute and five an hour. A session ends after 15 minutes without activity (`LEAP_QA_SESSION_MINUTES`), when the browser closes, or 12 hours after sign-in.
 - From the account menu, people can change their password, which signs out their other devices, or sign out of all devices. Wrong current passwords count toward the same sign-in limit.
 - Admins and Superadmins can archive a project, which makes it read-only and hides it from Users, or delete it permanently with its evidence. Deletion cannot be undone, so keep database backups.
 - Choosing Developer at sign-up only sends a request. A Superadmin approves it at `/users`.
@@ -89,9 +90,9 @@ node tools/backup.mjs restore /private/backups/release-01
 For Compose, stop the service and use a one-off container with a writable private mount. Substitute an existing host directory writable by the image's node user.
 
 ```sh
-docker compose stop qa
-docker compose run --rm --no-deps -v /srv/leapai-backups:/backup qa node tools/backup.mjs create /backup/release-01
-docker compose start qa
+docker compose -f compose.yaml stop qa
+docker compose -f compose.yaml run --rm --no-deps -v /srv/leapai-backups:/backup qa node tools/backup.mjs create /backup/release-01
+docker compose -f compose.yaml start qa
 ```
 
 ## Source checks

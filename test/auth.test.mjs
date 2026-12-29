@@ -12,6 +12,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { authSettings, createAuth } from '../auth.mjs';
 import driver from '../mongo-driver.cjs';
+import { redisLogins } from '../login-store.mjs';
 import { oauthSettings } from '../oauth.mjs';
 import redisDriver from '../redis-driver.cjs';
 
@@ -671,4 +672,60 @@ test('Google and GitHub sign-in check state, verified emails and account rules',
   assert.deepEqual(await login('github'), { to: '/qa?signin=disabled', account: null });
   assert.equal(await client.db().collection('users').countDocuments(), 1);
   assert.throws(() => oauthSettings({ GOOGLE_CLIENT_ID: 'id' }, origin), /GOOGLE_CLIENT_SECRET/);
+});
+
+test('LEAP_QA_SESSION_MINUTES must be a whole number from 5 to 720', () => {
+  const read = (value) => authSettings({ LEAP_QA_SUPERADMINS: boss, LEAP_QA_SESSION_MINUTES: value }).sessionMinutes;
+  assert.deepEqual([read(undefined), read(''), read('5'), read('720')], [15, 15, 5, 720]);
+  for (const bad of ['0', '4', '721', '-15', '7.5', 'off']) assert.throws(() => read(bad), /LEAP_QA_SESSION_MINUTES/, bad);
+});
+
+test('MongoDB sessions end without activity and never outlive the limit', { skip }, async (t) => {
+  const { db, send, join } = await start(t);
+  const sessions = db.collection('sessions');
+  const { cookie, sessionMinutes } = await join('idle@company.test');
+  assert.equal(sessionMinutes, 15);
+  const me = async () => (await send('/api/auth/me', { cookie })).status;
+  const left = async () => ((await sessions.findOne()).expiresAt - Date.now()) / 60000;
+  const set = (fields) => sessions.updateOne({}, { $set: fields });
+  const soon = (minutes) => new Date(Date.now() + minutes * 60000);
+
+  await set({ expiresAt: soon(1) });
+  assert.equal(await me(), 200);
+  assert.ok((await left()) > 14.5 && (await left()) <= 15, 'A request extends the session');
+  await set({ endsAt: soon(3) });
+  assert.equal(await me(), 200);
+  assert.ok((await left()) <= 3, 'Not past the limit');
+  await set({ expiresAt: soon(-1), endsAt: soon(60) });
+  assert.equal(await me(), 401, 'No activity');
+  await set({ expiresAt: soon(10), endsAt: soon(-1) });
+  assert.equal(await me(), 401, 'Limit reached');
+});
+
+test('Redis sessions end without activity and never outlive the limit', { skip: skipRedis }, async (t) => {
+  const store = await redisLogins(process.env.TEST_REDIS_URL);
+  const redis = redisDriver.createClient({ url: process.env.TEST_REDIS_URL });
+  await redis.connect();
+  const id = randomUUID(),
+    email = id + '@company.test',
+    key = 'leapqa:session:' + id;
+  t.after(async () => {
+    await redis.del([key, 'leapqa:sessions:' + email]);
+    await redis.close();
+    await store.close();
+  });
+  await store.openSession(id, email, 900, 43200);
+  await redis.expire(key, 60);
+  assert.equal(await store.sessionEmail(id, 900), email);
+  assert.ok((await redis.ttl(key)) > 890, 'A request extends the session');
+  await redis.set(key, Date.now() + 100000 + ' ' + email, { EX: 900 });
+  assert.equal(await store.sessionEmail(id, 900), email);
+  assert.ok((await redis.ttl(key)) <= 100, 'Not past the limit');
+  // Values from before this change have no end time.
+  for (const old of [Date.now() - 1 + ' ' + email, email]) {
+    await redis.set(key, old, { EX: 900 });
+    assert.equal(await store.sessionEmail(id, 900), null);
+  }
+  await redis.del(key);
+  assert.equal(await store.sessionEmail(id, 900), null);
 });

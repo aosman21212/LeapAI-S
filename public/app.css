@@ -397,6 +397,9 @@ select:disabled {
   position: relative;
   display: block;
 }
+.masked:not(:placeholder-shown) {
+  -webkit-text-security: disc;
+}
 .pass-field button {
   position: absolute;
   top: 2px;

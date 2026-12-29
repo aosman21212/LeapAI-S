@@ -2,6 +2,12 @@
 # MONGODB_URI in .env chooses the database. COMPOSE_PROFILES=mongo also starts the one below.
 # Docker Compose loads this file automatically together with compose.yaml.
 # On a company server, leave it out: docker compose -f compose.yaml up -d
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   qa:
     extra_hosts:
@@ -9,19 +15,31 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+      mongo:
+        condition: service_healthy
+        # Ignored when the mongo profile is off.
+        required: false
 
   # Optional local database, started only with COMPOSE_PROFILES=mongo in .env.
   # It has no password and is reachable only from the other containers.
   mongo:
     image: mongo:8
+    logging: *logging
     profiles: [mongo]
     volumes:
       - mongo-data:/data/db
+    healthcheck:
+      # A port check. mongosh is slow and crashes on some computers.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/27017"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     restart: unless-stopped
 
   # Sign-in sessions, codes and limits (see REDIS_URL in .env). Reachable only from the other containers.
   redis:
     image: redis:7-alpine
+    logging: *logging
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis-data:/data
@@ -36,18 +54,19 @@ services:
   # Messages stay on this computer. Change SMTP_URL in .env to send real email.
   mailpit:
     image: axllent/mailpit
+    logging: *logging
     profiles: [mail]
     ports:
-      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:${LEAP_QA_INBOX_PORT:-8025}:8025"
     restart: unless-stopped
 
   https:
     image: caddy:2-alpine
-    depends_on: [qa]
+    logging: *logging
     ports:
-      - "127.0.0.1:8443:8443"
+      - "127.0.0.1:${LEAP_QA_HTTPS_PORT:-8443}:8443"
     volumes:
-      - ./deploy/local/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/local:/etc/caddy:ro
       - caddy-data:/data
     restart: unless-stopped
 

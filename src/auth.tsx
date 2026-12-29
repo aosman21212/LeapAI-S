@@ -1,7 +1,8 @@
 import { useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { CodeXml, FlaskConical, LoaderCircle, Plus } from 'lucide-react';
+import { Idle } from './idle';
 import { explain, PasswordField, useTask } from './password';
-import { dateLocale, Language, useText } from './shared';
+import { dateLocale, Language, preference, useText } from './shared';
 import {
   Brand,
   call,
@@ -50,7 +51,7 @@ function GitHubIcon() {
 }
 
 type Mode = 'signin' | 'signup' | 'reset';
-function Login({ done }: { done: (account: Account) => void }) {
+function Login({ done, reason }: { done: (account: Account) => void; reason: string }) {
   const t = useText();
   const providers = (document.documentElement.dataset.providers || '').split(' ').filter(Boolean);
   const [mode, setMode] = useState<Mode>('signin');
@@ -63,9 +64,10 @@ function Login({ done }: { done: (account: Account) => void }) {
     [wait, setWait] = useState(0);
   const { busy, error, setError, run } = useTask();
   useEffect(() => {
-    const reason = new URLSearchParams(location.search).get('signin');
-    if (reason) {
-      setError(reason);
+    if (reason) setError(reason);
+    const failed = new URLSearchParams(location.search).get('signin');
+    if (failed) {
+      setError(failed);
       history.replaceState(null, '', location.pathname);
     }
   }, []);
@@ -176,7 +178,7 @@ function Login({ done }: { done: (account: Account) => void }) {
                 dir="auto"
                 required
                 maxLength={150}
-                autoComplete="name"
+                autoComplete="off"
                 placeholder={t('Your full name', 'اسمك الكامل')}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -190,7 +192,7 @@ function Login({ done }: { done: (account: Account) => void }) {
               dir="ltr"
               required
               maxLength={254}
-              autoComplete="email"
+              autoComplete="off"
               placeholder="name@company.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -472,6 +474,7 @@ export function Gate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<'loading' | 'login' | 'offline'>('loading');
   const [ar, switchLanguage] = useLanguage();
   const [help, setHelp] = useState(false);
+  const [reason, setReason] = useState('');
   const t = (en: string, arabic: string) => (ar ? arabic : en);
   useEffect(() => {
     if (enabled)
@@ -480,6 +483,19 @@ export function Gate({ children }: { children: ReactNode }) {
       );
   }, []);
   if (!enabled) return children;
+  const idle = account?.sessionMinutes && (
+    <Idle
+      minutes={account.sessionMinutes}
+      end={() => {
+        // Each page keeps its own language state, so read the current choice again.
+        if ((preference('language') === 'ar') !== ar) switchLanguage();
+        setHelp(false);
+        setReason('idle:' + account.sessionMinutes);
+        setState('login');
+        setAccount(null);
+      }}
+    />
+  );
   const path = location.pathname,
     managing = path.startsWith('/users') && account?.role === 'superadmin',
     denied =
@@ -487,7 +503,12 @@ export function Gate({ children }: { children: ReactNode }) {
       !managing &&
       (path.startsWith('/users') || (path.startsWith('/developer') && account.role === 'user'));
   if (account && !managing && !denied)
-    return <CurrentAccount.Provider value={account}>{children}</CurrentAccount.Provider>;
+    return (
+      <CurrentAccount.Provider value={account}>
+        {children}
+        {idle}
+      </CurrentAccount.Provider>
+    );
   const tools = { switchLanguage, help: () => setHelp(true) };
   return (
     <Language.Provider value={ar}>
@@ -526,7 +547,7 @@ export function Gate({ children }: { children: ReactNode }) {
                 ) : state === 'login' ? (
                   <div className="auth">
                     <Brand />
-                    <Login done={setAccount} />
+                    <Login done={setAccount} reason={reason} />
                   </div>
                 ) : state === 'offline' ? (
                   <Message
@@ -547,6 +568,7 @@ export function Gate({ children }: { children: ReactNode }) {
               </main>
             </div>
           )}
+          {idle}
           {help && (
             <HelpModal close={() => setHelp(false)}>
               {account ? (

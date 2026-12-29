@@ -17,17 +17,24 @@ export async function mongoLogins(db) {
   await sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
   await sessions.createIndex({ email: 1 });
   return {
-    async openSession(id, email, seconds) {
+    // A session ends after `seconds` without a request, and after `most` seconds in any case.
+    async openSession(id, email, seconds, most) {
       const now = Date.now();
       await sessions.insertOne({
         _id: id,
         email,
         createdAt: new Date(now),
         expiresAt: new Date(now + seconds * 1000),
+        endsAt: new Date(now + most * 1000),
       });
     },
-    async sessionEmail(id) {
-      return (await sessions.findOne({ _id: id, expiresAt: { $gt: new Date() } }))?.email ?? null;
+    async sessionEmail(id, seconds) {
+      const now = new Date();
+      const found = await sessions.findOneAndUpdate(
+        { _id: id, expiresAt: { $gt: now }, endsAt: { $gt: now } },
+        [{ $set: { expiresAt: { $min: [new Date(now.getTime() + seconds * 1000), '$endsAt'] } } }],
+      );
+      return found?.email ?? null;
     },
     closeSession: (id) => sessions.deleteOne({ _id: id }),
     closeSessions: (email) => sessions.deleteMany({ email }),
@@ -84,7 +91,15 @@ const scripts = {
   openSession: `
     redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
     redis.call('SADD', KEYS[2], KEYS[1])
-    redis.call('EXPIRE', KEYS[2], ARGV[2])`,
+    redis.call('EXPIRE', KEYS[2], ARGV[3])`,
+  // The value is the latest end time in milliseconds, a space and the email.
+  sessionEmail: `
+    local ends, email = string.match(redis.call('GET', KEYS[1]) or '', '^(%d+) (.+)$')
+    if not ends then return nil end
+    local left = tonumber(ends) - tonumber(ARGV[1])
+    if left <= 0 then return nil end
+    redis.call('PEXPIRE', KEYS[1], math.min(left, ARGV[2] * 1000))
+    return email`,
   closeSessions: `
     for _, key in ipairs(redis.call('SMEMBERS', KEYS[1])) do redis.call('DEL', key) end
     redis.call('DEL', KEYS[1])`,
@@ -141,9 +156,13 @@ export async function redisLogins(url) {
   const run = (name, keys, values = []) =>
     client.eval(scripts[name], { keys: keys.map((key) => prefix + key), arguments: values.map(String) });
   return {
-    openSession: (id, email, seconds) =>
-      run('openSession', ['session:' + id, 'sessions:' + email], [email, seconds]),
-    sessionEmail: (id) => client.get(prefix + 'session:' + id),
+    openSession: (id, email, seconds, most) =>
+      run(
+        'openSession',
+        ['session:' + id, 'sessions:' + email],
+        [Date.now() + most * 1000 + ' ' + email, seconds, most],
+      ),
+    sessionEmail: (id, seconds) => run('sessionEmail', ['session:' + id], [Date.now(), seconds]),
     closeSession: (id) => client.del(prefix + 'session:' + id),
     closeSessions: (email) => run('closeSessions', ['sessions:' + email]),
     countFailure: (slot, seconds) => run('countFailure', ['failures:' + slot], [seconds]),

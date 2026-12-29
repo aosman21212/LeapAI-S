@@ -31,6 +31,8 @@ export type Account = {
   requested: boolean;
   requests?: number;
   lastLoginAt: string;
+  // Minutes without activity before sign-out.
+  sessionMinutes?: number;
 };
 // Null means sign-in is off, as in the single-person laptop mode.
 export const CurrentAccount = createContext<Account | null>(null);

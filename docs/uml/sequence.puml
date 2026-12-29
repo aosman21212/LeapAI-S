@@ -43,7 +43,7 @@ else Allowed
     Server --> UI : 400
   else Correct
     Server -> DB : Create account if new, create session
-    Server --> UI : 200 with session cookie (12 hours)
+    Server --> UI : 200 with session cookie
   end
 end
 

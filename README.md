@@ -18,19 +18,13 @@ cd LeapAI-S
 
 ### 2. Create the settings file
 
-Create a file named `.env` in the project folder. Replace `you@example.com` with your own email:
+Copy the example file. This command also works in PowerShell:
 
-```ini
-COMPOSE_PROFILES=mongo
-LEAP_QA_ORIGIN=https://localhost:8443
-MONGODB_URI=mongodb://mongo:27017/leapai_qa
-REDIS_URL=redis://redis:6379
-LEAP_QA_SUPERADMINS=you@example.com
-LEAP_QA_SIGNUP_CODE=off
-LEAP_QA_NOTIFICATIONS=off
-SMTP_URL=smtp://mailpit:1025
-MAIL_FROM=LeapAI QA <qa@example.com>
+```sh
+cp .env.example .env
 ```
+
+Open `.env` and replace `you@example.com` with your own email. The other values already work on your computer. The app takes all of its settings from this file.
 
 `COMPOSE_PROFILES=mongo` starts a local MongoDB with the app. It has no password, so use it only for local testing. To use your own MongoDB, remove `mongo` from that line and change `MONGODB_URI`.
 
@@ -86,13 +80,16 @@ New accounts start as **User**. A Superadmin can change the role on the `/users`
 
 To let other people sign up, set `LEAP_QA_EMAIL_DOMAINS=example.com` in `.env`. Otherwise, a Superadmin adds them at `/users`.
 
+People are signed out after 15 minutes without activity, with a warning one minute before. Change `LEAP_QA_SESSION_MINUTES` in `.env` to use another time. A new project that is not saved yet is lost at sign-out.
+
 ## If something goes wrong
 
-- **The page shows "HTTP ERROR 502":** the app is still starting or has stopped. Wait a minute and reload. If it stays, run `docker compose ps -a` and `docker compose logs qa`.
-- **The log says "MongoDB startup failed":** the app can't reach the database. Check that `.env` has the `COMPOSE_PROFILES` and `MONGODB_URI` lines from step 2, then run `docker compose up -d --build`. On Linux, `host.docker.internal` can't reach a database that listens only on `127.0.0.1`.
+- **The page says "LeapAI QA could not start":** it names the lines to fix in `.env`. Change them, then run `docker compose up -d --build`. The page reloads by itself.
+- **The page says "LeapAI QA is starting or has stopped", or shows "HTTP ERROR 502":** wait a minute. If it stays, run `docker compose ps -a` and `docker compose logs --tail 30 qa` to see the reason.
+- **The log says "MongoDB startup failed":** the app can't reach the database. Check that `.env` has the same `COMPOSE_PROFILES` and `MONGODB_URI` lines as `.env.example`, then run `docker compose up -d --build`. On Linux, `host.docker.internal` can't reach a database that listens only on `127.0.0.1`.
 - **You are not a Superadmin:** check the spelling of your email in `LEAP_QA_SUPERADMINS`, then run `docker compose up -d` again.
 - **You forgot your password:** turn on the test inbox (see [Emails](#emails-optional)), choose **Forgot password** and read the code at <http://localhost:8025>.
-- **A port is already in use:** the app uses 8443 and 8787, and the test inbox uses 8025. Stop the other program that uses the port.
+- **A port is already in use:** change `LEAP_QA_HTTPS_PORT` (8443), `LEAP_QA_PROXY_PORT` (8787) or `LEAP_QA_INBOX_PORT` (8025) in `.env`. If `LEAP_QA_ORIGIN` contains a port number, it must match `LEAP_QA_HTTPS_PORT`.
 
 ## Change the code
 

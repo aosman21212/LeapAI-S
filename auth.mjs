@@ -7,6 +7,7 @@ export const roles = ['user', 'admin', 'superadmin'];
 const codeMinutes = 10;
 const passwordAttempts = 10;
 const passwordMinutes = 15;
+// People who keep working still have to sign in again after this time.
 const sessionHours = 12;
 const pattern = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const domainPattern = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
@@ -50,7 +51,11 @@ export function authSettings(env) {
   if (!['on', 'off'].includes(signupCode)) throw Error('LEAP_QA_SIGNUP_CODE must be on or off.');
   const notifications = env.LEAP_QA_NOTIFICATIONS || 'on';
   if (!['on', 'off'].includes(notifications)) throw Error('LEAP_QA_NOTIFICATIONS must be on or off.');
+  const sessionMinutes = Number(env.LEAP_QA_SESSION_MINUTES || 15);
+  if (!Number.isInteger(sessionMinutes) || sessionMinutes < 5 || sessionMinutes > sessionHours * 60)
+    throw Error('LEAP_QA_SESSION_MINUTES must be a whole number from 5 to ' + sessionHours * 60 + '.');
   return {
+    sessionMinutes,
     superadmins: new Set(superadmins),
     domains: new Set(domains),
     signupCode: signupCode === 'on',
@@ -59,7 +64,7 @@ export function authSettings(env) {
 }
 
 export async function createAuth(db, settings, sendCode, providers = {}, logins) {
-  const { superadmins, domains, signupCode, notifications } = settings;
+  const { superadmins, domains, signupCode, notifications, sessionMinutes } = settings;
   const users = db.collection('users');
   logins ??= await mongoLogins(db);
 
@@ -78,8 +83,9 @@ export async function createAuth(db, settings, sendCode, providers = {}, logins)
       lastLoginAt: user.lastLoginAt?.toISOString() || '',
     };
   }
-  const cookie = (value, age) =>
-    '__Host-leapqa=' + value + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=' + age;
+  // Without Max-Age the browser drops the cookie when it closes. The server decides when a session ends.
+  const cookie = (value) => '__Host-leapqa=' + value + '; Path=/; Secure; HttpOnly; SameSite=Strict';
+  const noCookie = cookie('') + '; Max-Age=0';
   const sessionId = (header) => {
     const value = /(?:^|;\s*)__Host-leapqa=([a-f0-9]{64})(?:;|$)/.exec(header || '')?.[1];
     return value ? hash(value) : null;
@@ -89,7 +95,8 @@ export async function createAuth(db, settings, sendCode, providers = {}, logins)
   async function session(header) {
     const id = sessionId(header);
     if (!id) return null;
-    const address = await logins.sessionEmail(id);
+    // Each request also extends the session.
+    const address = await logins.sessionEmail(id, sessionMinutes * 60);
     // Read the account on every request so role changes apply immediately.
     const user = address && (await users.findOne({ _id: address }));
     if (!user) return null;
@@ -99,8 +106,8 @@ export async function createAuth(db, settings, sendCode, providers = {}, logins)
   async function open(address) {
     const value = token();
     await users.updateOne({ _id: address }, { $set: { lastLoginAt: new Date() } });
-    await logins.openSession(hash(value), address, sessionHours * 3600);
-    return cookie(value, sessionHours * 3600);
+    await logins.openSession(hash(value), address, sessionMinutes * 60, sessionHours * 3600);
+    return cookie(value);
   }
   // Only call this after the address has been verified, unless sign-up codes are turned off.
   function ensure(address, given) {
@@ -270,8 +277,8 @@ export async function createAuth(db, settings, sendCode, providers = {}, logins)
   }
 
   async function profile(account) {
-    if (account.role !== 'superadmin') return account;
-    return { ...account, requests: await users.countDocuments({ requested: true, role: 'user', disabled: false }) };
+    if (account.role !== 'superadmin') return { ...account, sessionMinutes };
+    return { ...account, sessionMinutes, requests: await users.countDocuments({ requested: true, role: 'user', disabled: false }) };
   }
 
   async function create(input, actor) {
@@ -333,7 +340,7 @@ export async function createAuth(db, settings, sendCode, providers = {}, logins)
       if (route === 'POST /api/auth/logout') {
         const id = sessionId(req.headers.get('cookie'));
         if (id) await logins.closeSession(id);
-        return reply({}, 200, { 'set-cookie': cookie('', 0) });
+        return reply({}, 200, { 'set-cookie': noCookie });
       }
       if (!account) return problem(401, 'session');
       if (route === 'GET /api/auth/me') return reply(await profile(account));
@@ -345,7 +352,7 @@ export async function createAuth(db, settings, sendCode, providers = {}, logins)
       }
       if (route === 'POST /api/auth/logout-all') {
         await logins.closeSessions(account.email);
-        return reply({}, 200, { 'set-cookie': cookie('', 0) });
+        return reply({}, 200, { 'set-cookie': noCookie });
       }
       if (path.startsWith('/api/users') && account.role !== 'superadmin') return problem(403, 'role');
       if (route === 'GET /api/users') return reply((await users.find().sort({ _id: 1 }).toArray()).map(view));

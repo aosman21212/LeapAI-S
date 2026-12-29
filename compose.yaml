@@ -13,6 +13,7 @@ services:
       LEAP_QA_SUPERADMINS: "${LEAP_QA_SUPERADMINS:?Set the email address of the first superadmin}"
       LEAP_QA_EMAIL_DOMAINS: "${LEAP_QA_EMAIL_DOMAINS:-}"
       LEAP_QA_NOTIFICATIONS: "${LEAP_QA_NOTIFICATIONS:-on}"
+      LEAP_QA_SESSION_MINUTES: "${LEAP_QA_SESSION_MINUTES:-15}"
       LEAP_QA_SIGNUP_CODE: "${LEAP_QA_SIGNUP_CODE:-on}"
       SMTP_URL: "${SMTP_URL:?Set the mail server used to send sign-in codes}"
       MAIL_FROM: "${MAIL_FROM:?Set the sender address for sign-in codes}"

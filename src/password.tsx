@@ -1,11 +1,19 @@
-import { useState } from 'react';
+import { useState, type ClipboardEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useText } from './shared';
 import { Failure } from './shell';
 
 type Text = ReturnType<typeof useText>;
+// Browsers offer to save every real password field. A text field with hidden letters avoids that.
+const canMask = CSS.supports('-webkit-text-security', 'disc');
 
 export function explain(code: string, t: Text) {
+  const [, idle] = /^idle:(\d+)$/.exec(code) || [];
+  if (idle)
+    return t(
+      `You were signed out after ${idle} minutes without activity.`,
+      `سُجّل خروجك بعد ${idle} ${Number(idle) > 10 ? 'دقيقة' : 'دقائق'} دون نشاط.`,
+    );
   const messages: Record<string, string> = {
     email: t('Enter a valid email address.', 'أدخل بريدًا إلكترونيًا صحيحًا.'),
     password: t('Use a password of at least 8 characters.', 'استخدم كلمة مرور من 8 أحرف على الأقل.'),
@@ -91,6 +99,9 @@ export function PasswordField(props: {
   const { value, change, fresh, forgot, id = 'password' } = props;
   const t = useText(),
     [visible, show] = useState(false);
+  const guard = (e: ClipboardEvent) => {
+    if (!visible) e.preventDefault();
+  };
   return (
     <div className="field">
       <div className="field-head">
@@ -105,11 +116,17 @@ export function PasswordField(props: {
         <input
           id={id}
           dir="ltr"
-          type={visible ? 'text' : 'password'}
+          className={visible ? undefined : 'masked'}
+          type={visible || canMask ? 'text' : 'password'}
           required
           minLength={fresh ? 8 : undefined}
           maxLength={200}
-          autoComplete={fresh ? 'new-password' : 'current-password'}
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          onCopy={guard}
+          onCut={guard}
           aria-describedby={fresh ? id + '-hint' : undefined}
           placeholder={
             fresh ? t('Create a password', 'أنشئ كلمة مرور') : t('Enter your password', 'أدخل كلمة المرور')
