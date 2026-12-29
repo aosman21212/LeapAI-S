@@ -3,9 +3,20 @@
 	skip_install_trust
 }
 
-# This port is inside the container. LEAP_QA_HTTPS_PORT in .env sets the one on this computer.
-https://localhost:8443 {
+# These ports are inside the container. LEAP_QA_HTTPS_PORT and LEAP_QA_HTTP_PORT in .env set the ones on this computer.
+# The HTTP address avoids the browser's certificate warning. It is for this computer only.
+http://localhost:8080, https://localhost:8443 {
 	tls internal
+	# The app accepts only its HTTPS address, so requests from the local HTTP address are translated to it.
+	@http {
+		protocol http
+		header Origin http://localhost:{$LEAP_QA_HTTP_PORT:8080}
+	}
+	request_header @http Origin https://localhost:{$LEAP_QA_HTTPS_PORT:8443}
+	@plain protocol http
+	reverse_proxy @plain qa:8787 {
+		header_up Host localhost:{$LEAP_QA_HTTPS_PORT:8443}
+	}
 	reverse_proxy qa:8787
 
 	# The app's container is starting or stopped. When it runs but cannot start, start.mjs shows the reason.

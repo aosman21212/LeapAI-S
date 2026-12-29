@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>LeapAI QA: DevOps guide</title>
+<style>
+@page{size:A4;margin:14mm 16mm 16mm}
+@font-face{font-family:Instrument;src:url(../public/instrument-sans.woff2);font-weight:400 700}
+@font-face{font-family:Mono;src:url(../public/red-hat-mono.woff2);font-weight:400 700}
+*{box-sizing:border-box}
+body{margin:0;font:10pt/1.42 Instrument,Arial,sans-serif;color:#191b22}
+.top{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #004dae;padding-bottom:10px;margin-bottom:16px}
+.top img{height:44px}.top span{color:#424753;font-size:9.5pt}
+h1{font-size:22pt;line-height:1.2;margin:0 0 6px}
+h2{font-size:14.5pt;margin:18px 0 6px;color:#004dae;break-after:avoid}
+h3{font-size:11.5pt;margin:11px 0 3px;break-after:avoid}
+p{margin:6px 0}ul,ol{margin:6px 0;padding-left:20px}li{margin:3px 0}
+code{font:9.2pt Mono,Consolas,monospace;background:#f2f3fd;padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+pre{font:9pt/1.55 Mono,Consolas,monospace;background:#f6f8fc;border:1px solid #e1e5ef;border-radius:6px;padding:9px 12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere;break-inside:avoid}
+pre code{background:none;padding:0;font:inherit}
+table{width:100%;border-collapse:collapse;margin:8px 0;font-size:9.3pt}
+th{text-align:left;background:#edf0ff;color:#002d6c}th,td{padding:4px 8px;border:1px solid #e1e5ef;vertical-align:top}tr{break-inside:avoid}thead{display:table-header-group}
+td:first-child{width:36%}
+.note{background:#fef3d6;color:#5f3900;border-radius:6px;padding:9px 12px;margin:10px 0;break-inside:avoid}
+.flow{display:flex;align-items:center;gap:8px;margin:12px 0;break-inside:avoid;font-size:9.4pt;text-align:center}
+.box{flex:1;border:1px solid #c5ccdc;border-radius:6px;padding:8px 6px}.box b{display:block}.box.app{border-color:#004dae;background:#edf0ff}
+.stack{flex:1.35;display:grid;gap:6px}.stack .box{padding:5px 6px}.arr{color:#004dae;font-weight:700}
+</style></head><body>
+<div class="top"><img src="../public/leapai.webp" alt="LeapAI"><span>Version 1.2.0 · 29 December 2026</span></div>
+<h1>LeapAI QA: DevOps guide</h1>
+<p>LeapAI QA is an internal web app for manual testing. Developers publish test scenarios, testers record results, and the app produces a report. This guide covers running it on a company server with Docker, and on one computer for a trial.</p>
+
+<h2>1. How it runs</h2>
+<div class="flow"><div class="box"><b>Browser</b>HTTPS, port 443</div><div class="arr">→</div><div class="box"><b>Your HTTPS proxy</b>nginx or a gateway</div><div class="arr">→</div><div class="box app"><b>App container</b>127.0.0.1:8787<br>(HTTP)</div><div class="arr">→</div><div class="stack"><div class="box"><b>MongoDB</b>required</div><div class="box"><b>Mail server (SMTP)</b>required</div><div class="box"><b>Redis</b>optional</div></div></div>
+<ul>
+<li>One container serves the web pages and the API. All data, including uploaded files, is in MongoDB.</li>
+<li>The container has a read-only file system, no extra privileges, and does not run as root.</li>
+<li>The app port is open only on the server itself. Your proxy provides HTTPS.</li>
+</ul>
+
+<h2>2. What to prepare</h2>
+<table><thead><tr><th>Item</th><th>Details</th></tr></thead><tbody>
+<tr><td>Server</td><td>Docker Engine with Compose v2.20 or newer, and Git</td></tr>
+<tr><td>Address and certificate</td><td>An internal name such as <code>qa.example.test</code>, with a TLS certificate</td></tr>
+<tr><td>MongoDB</td><td>A new, dedicated database, and a user with the <code>readWrite</code> role on it only</td></tr>
+<tr><td>Mail server</td><td>An SMTP account that can send sign-in codes</td></tr>
+<tr><td>First Superadmin</td><td>The email address of the person who will manage accounts</td></tr>
+<tr><td>Network</td><td>From the server to MongoDB and SMTP. To Redis, Google or GitHub only if you use them. The build also needs to download the Node image</td></tr>
+</tbody></table>
+
+<h2>3. Install on the company server</h2>
+<h3>Step 1. Get the code</h3>
+<pre>git clone https://github.com/aosman21212/LeapAI-S.git
+cd LeapAI-S</pre>
+<h3>Step 2. Create the settings file</h3>
+<pre>cp deploy/company.env.example .env
+chmod 600 .env</pre>
+<p>Edit <code>.env</code> and fill in at least these lines:</p>
+<pre>LEAP_QA_ORIGIN=https://qa.example.test
+LEAP_QA_SUPERADMINS=admin@example.test
+LEAP_QA_EMAIL_DOMAINS=example.test
+SMTP_URL=smtps://USER:PASSWORD@smtp.example.test
+MAIL_FROM=LeapAI QA &lt;qa@example.test&gt;
+MONGODB_URI=mongodb+srv://USER:PASSWORD@cluster.example.test/leapai_qa?authSource=admin</pre>
+<ul>
+<li><code>LEAP_QA_ORIGIN</code> must be the exact address people open: HTTPS, with no path and no slash at the end.</li>
+<li>Percent-encode special characters in user names and passwords. For example, <code>@</code> becomes <code>%40</code> and <code>$</code> becomes <code>%24</code>.</li>
+<li>Never commit <code>.env</code> or send it by email or chat. It contains passwords.</li>
+</ul>
+<h3>Step 3. Start the app</h3>
+<pre>docker compose -f compose.yaml config --quiet
+docker compose -f compose.yaml up -d --build
+docker compose -f compose.yaml ps</pre>
+<div class="note"><b>Always use <code>-f compose.yaml</code> on a server.</b> Without it, Docker also loads <code>compose.override.yaml</code>, which starts extra services meant only for a local trial.</div>
+<h3>Step 4. Connect the HTTPS proxy</h3>
+<p>Start from <code>deploy/nginx.conf.example</code>. Change the host name and certificate paths, and enable the <code>allow</code> line for your network. <b>The example blocks everyone until you do.</b> With another proxy, keep these rules:</p>
+<ul>
+<li>Forward to <code>http://127.0.0.1:8787</code> at the root of the site, not under a sub-path.</li>
+<li>Keep the original <code>Host</code> and <code>Origin</code> headers. The app answers 403 if they do not match <code>LEAP_QA_ORIGIN</code>.</li>
+<li>Allow request bodies of at least 11 MB, and do not cache responses.</li>
+</ul>
+<h3>Step 5. Check it</h3>
+<pre>curl -fsS http://127.0.0.1:8787/healthz
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -H 'Host: qa.example.test' http://127.0.0.1:8787/qa</pre>
+<p>Expect <code>{"status":"ok"}</code>, then <code>200</code>. Without the <code>Host</code> header the second command returns 403, which is correct.</p>
+<p>Then open the site, choose <b>Create an account</b>, and use the email from <code>LEAP_QA_SUPERADMINS</code>. The emailed code also proves that SMTP works.</p>
+
+<h2>4. Settings</h2>
+<p>All settings come from <code>.env</code>. After a change, run the start command from step 3 again.</p>
+<table><thead><tr><th>Setting</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>LEAP_QA_ORIGIN</code></td><td><b>Required.</b> Public HTTPS address</td></tr>
+<tr><td><code>MONGODB_URI</code></td><td><b>Required, secret.</b> MongoDB connection, with the database name</td></tr>
+<tr><td><code>LEAP_QA_SUPERADMINS</code></td><td><b>Required.</b> Superadmin emails, separated by commas</td></tr>
+<tr><td><code>SMTP_URL</code></td><td><b>Required, secret.</b> <code>smtps://</code>, or <code>smtp://</code> with STARTTLS</td></tr>
+<tr><td><code>MAIL_FROM</code></td><td><b>Required.</b> Sender address</td></tr>
+<tr><td><code>LEAP_QA_EMAIL_DOMAINS</code></td><td>Domains that can sign up. If empty, only Superadmins and people they add can join</td></tr>
+<tr><td><code>LEAP_QA_SESSION_MINUTES</code></td><td>Sign-out after this many minutes without activity, 5 to 720. Default 15</td></tr>
+<tr><td><code>LEAP_QA_NOTIFICATIONS</code></td><td>Project emails, <code>on</code> or <code>off</code>. Default <code>on</code></td></tr>
+<tr><td><code>REDIS_URL</code></td><td>Secret. Keeps sessions and codes in Redis instead of MongoDB</td></tr>
+<tr><td><code>LEAP_QA_PROXY_PORT</code></td><td>App port on the server. Default 8787</td></tr>
+<tr><td><code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code></td><td>Google sign-in. Callback: the site address plus <code>/api/auth/google/callback</code></td></tr>
+<tr><td><code>GITHUB_CLIENT_ID</code>, <code>GITHUB_CLIENT_SECRET</code></td><td>GitHub sign-in. Callback: the site address plus <code>/api/auth/github/callback</code></td></tr>
+<tr><td><code>NODE_IMAGE</code></td><td>Your approved Node 24 image, if you do not use the public one. It needs a <code>node</code> user</td></tr>
+</tbody></table>
+
+<h2>5. Daily operation</h2>
+<table><thead><tr><th>Task</th><th>Command</th></tr></thead><tbody>
+<tr><td>Status</td><td><code>docker compose -f compose.yaml ps</code></td></tr>
+<tr><td>Logs</td><td><code>docker compose -f compose.yaml logs --tail 50 qa</code></td></tr>
+<tr><td>Restart</td><td><code>docker compose -f compose.yaml restart qa</code></td></tr>
+<tr><td>Stop</td><td><code>docker compose -f compose.yaml down</code></td></tr>
+<tr><td>Update</td><td><code>git pull</code>, then<br><code>docker compose -f compose.yaml up -d --build</code></td></tr>
+<tr><td>Go back to an older version</td><td><code>git checkout COMMIT</code>, then the same start command. Run <code>git checkout main</code> before the next update</td></tr>
+</tbody></table>
+<p><b>Monitoring:</b> check <code>/healthz</code>. It returns 200 when the app can reach MongoDB, and Redis if used. Otherwise it returns 503. The container starts again by itself after a crash or a server restart, as long as Docker starts with the server. Its logs are limited to about 30 MB.</p>
+
+<h3>Backups</h3>
+<p>Use your normal MongoDB backups. They include everything, also the user accounts. The app also has its own backup of projects and evidence, <b>without user accounts</b>:</p>
+<pre>sudo mkdir -p /srv/leapai-backups
+sudo chown 1000:1000 /srv/leapai-backups
+sudo chmod 700 /srv/leapai-backups
+docker compose -f compose.yaml stop qa
+docker compose -f compose.yaml run --rm --no-deps \
+  -v /srv/leapai-backups:/backup qa \
+  node tools/backup.mjs create /backup/release-01
+docker compose -f compose.yaml start qa</pre>
+<p>Use a new folder name each time. To restore, see <code>deploy/IT-GUIDE.md</code>.</p>
+
+<h2>6. If something goes wrong</h2>
+<table><thead><tr><th>Problem</th><th>What to do</th></tr></thead><tbody>
+<tr><td>502 from the proxy</td><td>The app is not running. Read the status and logs (section 5)</td></tr>
+<tr><td>"LeapAI QA could not start"</td><td>The log line <code>Startup failed: …</code> names the setting to fix</td></tr>
+<tr><td>"MongoDB startup failed"</td><td>Check <code>MONGODB_URI</code>, the user's role, and that the container can reach the database. <code>localhost</code> in the address means the container, not the server</td></tr>
+<tr><td>403 on every page</td><td><code>LEAP_QA_ORIGIN</code> differs from the address in the browser, the proxy changes the <code>Host</code> header, or the proxy still has <code>deny all</code></td></tr>
+<tr><td><code>{"error":"Forbidden"}</code> at <code>http://127.0.0.1:8787</code></td><td>This is normal. Port 8787 is only for the proxy. Open the address in <code>LEAP_QA_ORIGIN</code> instead</td></tr>
+<tr><td>Codes do not arrive</td><td>Check <code>SMTP_URL</code>, <code>MAIL_FROM</code> and the network route to the mail server</td></tr>
+<tr><td>413 when uploading a file</td><td>Raise the proxy's body limit to 11 MB. The app accepts files up to 10 MB</td></tr>
+</tbody></table>
+
+<h2>7. Trial on one computer</h2>
+<p>This starts the app with its own MongoDB, Redis and local HTTPS. It is for testing only, because the database has no password.</p>
+<pre>cp .env.example .env
+# Edit .env: replace you@example.com with your email
+docker compose up -d --build</pre>
+<p>Open <code>http://localhost:8080/qa</code> and create an account with that email. <code>https://localhost:8443/qa</code> also works, but the browser warns about its local certificate. On Linux, use <code>sudo</code> if Docker reports a permission error.</p>
+<div class="note"><b>Do not open <code>http://127.0.0.1:8787</code>.</b> It answers <code>{"error":"Forbidden"}</code>, because port 8787 is only for the proxy. Use one of the two <code>localhost</code> addresses above, not <code>127.0.0.1</code>.</div>
+
+<h2>8. Before you go live</h2>
+<ul>
+<li>The site opens over HTTPS and only from the approved network.</li>
+<li><code>.env</code> is readable only by the deployment account.</li>
+<li><code>LEAP_QA_SIGNUP_CODE</code> is not set to <code>off</code>. That is for local trials.</li>
+<li>The first Superadmin can sign in, and the emailed code arrives.</li>
+<li>MongoDB backups are on, and <code>/healthz</code> is monitored.</li>
+</ul>
+<p>More detail: <code>README.md</code> and <code>deploy/IT-GUIDE.md</code> in the project.</p>
+</body></html>

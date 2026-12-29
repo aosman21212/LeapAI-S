@@ -40,7 +40,7 @@ The first start can take a few minutes. The app is ready when <http://127.0.0.1:
 
 ### 4. Create your account
 
-1. Open <https://localhost:8443/qa>. The browser warns about the local certificate the first time. Continue to the site.
+1. Open <https://localhost:8443/qa>. The browser warns about the local certificate the first time. Continue to the site, or open <http://localhost:8080/qa> to avoid the warning.
 2. Choose **Create an account** and use the email from `LEAP_QA_SUPERADMINS`. That account is the Superadmin.
 
 ## Emails (optional)
@@ -89,7 +89,7 @@ People are signed out after 15 minutes without activity, with a warning one minu
 - **The log says "MongoDB startup failed":** the app can't reach the database. Check that `.env` has the same `COMPOSE_PROFILES` and `MONGODB_URI` lines as `.env.example`, then run `docker compose up -d --build`. On Linux, `host.docker.internal` can't reach a database that listens only on `127.0.0.1`.
 - **You are not a Superadmin:** check the spelling of your email in `LEAP_QA_SUPERADMINS`, then run `docker compose up -d` again.
 - **You forgot your password:** turn on the test inbox (see [Emails](#emails-optional)), choose **Forgot password** and read the code at <http://localhost:8025>.
-- **A port is already in use:** change `LEAP_QA_HTTPS_PORT` (8443), `LEAP_QA_PROXY_PORT` (8787) or `LEAP_QA_INBOX_PORT` (8025) in `.env`. If `LEAP_QA_ORIGIN` contains a port number, it must match `LEAP_QA_HTTPS_PORT`.
+- **A port is already in use:** change `LEAP_QA_HTTPS_PORT` (8443), `LEAP_QA_HTTP_PORT` (8080), `LEAP_QA_PROXY_PORT` (8787) or `LEAP_QA_INBOX_PORT` (8025) in `.env`. If `LEAP_QA_ORIGIN` contains a port number, it must match `LEAP_QA_HTTPS_PORT`.
 
 ## Change the code
 

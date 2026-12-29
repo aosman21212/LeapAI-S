@@ -63,7 +63,11 @@ services:
   https:
     image: caddy:2-alpine
     logging: *logging
+    environment:
+      LEAP_QA_HTTPS_PORT: "${LEAP_QA_HTTPS_PORT:-8443}"
+      LEAP_QA_HTTP_PORT: "${LEAP_QA_HTTP_PORT:-8080}"
     ports:
+      - "127.0.0.1:${LEAP_QA_HTTP_PORT:-8080}:8080"
       - "127.0.0.1:${LEAP_QA_HTTPS_PORT:-8443}:8443"
     volumes:
       - ./deploy/local:/etc/caddy:ro
