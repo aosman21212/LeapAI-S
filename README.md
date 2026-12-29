@@ -82,6 +82,10 @@ To let other people sign up, set `LEAP_QA_EMAIL_DOMAINS=example.com` in `.env`. 
 
 People are signed out after 15 minutes without activity, with a warning one minute before. Change `LEAP_QA_SESSION_MINUTES` in `.env` to use another time. A new project that is not saved yet is lost at sign-out.
 
+A submitted report shows the typed tester name and the account that submitted it. From a submitted test run you can start a new one, or retest only the failed and blocked scenarios. Reports can be printed, or downloaded as HTML or CSV for Excel.
+
+Uploaded files that no project uses are deleted after about a week.
+
 ## If something goes wrong
 
 - **The page says "LeapAI QA could not start":** it names the lines to fix in `.env`. Change them, then run `docker compose up -d --build`. The page reloads by itself.
@@ -102,7 +106,11 @@ npm run build
 npm test
 ```
 
-Run `npm run build` after editing `src`, then `docker compose up -d --build` to see the change. Some tests are skipped unless `TEST_MONGODB_URI` and `TEST_REDIS_URL` point at disposable servers.
+Run `npm run build` after editing `src`, then `docker compose up -d --build` to see the change. Some tests are skipped unless `TEST_MONGODB_URI` and `TEST_REDIS_URL` point at disposable servers. GitHub runs all of them on every push.
+
+To test the whole workflow in a real browser, run `npm run test:journey`. A developer creates a project, a QA tester tests and submits it, and then retests what failed. It needs Docker and Chrome, uses a temporary database and never touches your projects. To watch it, set `SHOW_BROWSER=1` first (PowerShell: `$env:SHOW_BROWSER=1`).
+
+Before committing, run `npm run checksums` to refresh `SHA256SUMS.txt`.
 
 ## Run it on a company server
 

@@ -80,8 +80,20 @@ function fixture(t) {
       db,
       canPublish,
     );
+  const submitAs = (email, project) =>
+    handle(
+      new Request('http://127.0.0.1:8787' + projects, {
+        method: 'POST',
+        body: JSON.stringify({ project, submit: true }),
+        headers: { 'x-leap-qa': '1' },
+      }),
+      db,
+      true,
+      { email },
+    );
   return {
     as,
+    submitAs,
     request,
     post,
     save,
@@ -368,4 +380,28 @@ test('Deleting a project removes its own evidence and needs the latest revision'
   assert.equal((await request(shared.url)).status, 200);
   assert.equal((await remove({ id: p.id, revision: p.revision })).status, 404);
   assert.equal((await save(p)).status, 409, 'An open tab cannot bring it back');
+});
+
+test('The server records the submitting account, and a retest keeps passed results with their evidence', async (t) => {
+  const { post, save, getProject, request, submitAs } = fixture(t);
+  const upload = await saved(await post(files, png, 'image/png'));
+  const proof = { id: upload.id, url: upload.url, name: 'a.png', type: 'image/png', size: png.length };
+  const first = { ...makeProject(), submittedBy: 'fake@example.test' };
+  first.results = { s1: result('passed', 'ok', [proof]), s2: result('failed', 'broken'), s3: result('blocked', 'offline') };
+  const meta = await saved(await save(first));
+  assert.equal((await getProject(first.id)).submittedBy, undefined, 'Not submitted yet');
+  await saved(await submitAs('sam@example.test', { ...first, ...meta, tester: 'Someone else', submittedBy: 'fake@example.test' }));
+  const submitted = await getProject(first.id);
+  assert.deepEqual([submitted.tester, submitted.submittedBy], ['Someone else', 'sam@example.test']);
+
+  const results = { s1: { ...submitted.results.s1, carried: true } };
+  const next = { ...submitted, id: 'retest', revision: 0, results, tester: '', submittedAt: '' };
+  await saved(await post(projects, JSON.stringify({ project: next, from: first.id })));
+  const retest = await getProject('retest');
+  assert.deepEqual(retest.results, results);
+  assert.equal(retest.submittedBy, undefined, 'The previous account is not carried over');
+  assert.equal((await save({ ...retest, tester: 'Sam' }, true)).status, 422, 'The other scenarios need a new result');
+
+  await saved(await post(projects + '/delete', JSON.stringify({ id: first.id, revision: submitted.revision })));
+  assert.equal((await request(proof.url)).status, 200, 'The retest still uses the file');
 });

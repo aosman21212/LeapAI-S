@@ -1,0 +1,44 @@
+name: Checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      mongo:
+        image: mongo:8
+        ports: ['27017:27017']
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - name: Build, and check that the committed bundles are current
+        run: |
+          npm run build
+          git diff --exit-code
+      - name: Check the file checksums
+        run: sha256sum --check --quiet SHA256SUMS.txt
+      - name: Copy mongod for the isolated database tests
+        run: |
+          docker cp "$(docker create mongo:8)":/usr/bin/mongod "$RUNNER_TEMP/mongod"
+          "$RUNNER_TEMP/mongod" --version
+      - name: Test
+        run: MONGOD_BIN="$RUNNER_TEMP/mongod" npm test
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017
+          TEST_REDIS_URL: redis://127.0.0.1:6379
+          # Fail instead of skipping the browser test if Chrome is missing.
+          CHROME_BIN: /usr/bin/google-chrome
+      - run: docker build --tag leapai-qa:check .
+      - run: npm audit --omit=dev --audit-level=high

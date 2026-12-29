@@ -1,5 +1,6 @@
-import { statuses, type Project } from './model';
+import { emptyResult, formattedId, scenarios, statuses, type Project } from './model';
 import { dateLocale, kindText, statusText } from './shared';
+import { toCsv } from './spreadsheet';
 
 type Evidence = NonNullable<Project['results'][string]>['files'][number];
 
@@ -90,6 +91,54 @@ async function printDocument(html: string) {
   }
 }
 
+function save(project: Project, content: string, type: string, extension: string) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([content], { type: type + ';charset=utf-8' }));
+  link.download = safeName(`${project.name.slice(0, 65)} - QA - ${project.tester.slice(0, 50)}`) + extension;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+// Like the report, the spreadsheet never includes the test account.
+export function exportCsv(project: Project, ar: boolean) {
+  if (!project.submittedAt || !project.tester.trim()) throw new Error('Submit results before exporting');
+  const t = (en: string, arabic: string) => (ar ? arabic : en);
+  const header = [
+    t('ID', 'المعرّف'),
+    t('Use case', 'حالة الاستخدام'),
+    t('Scenario', 'السيناريو'),
+    t('Test steps', 'خطوات الاختبار'),
+    t('Expected result', 'النتيجة المتوقعة'),
+    t('Status', 'الحالة'),
+    t('Kept from the previous run', 'من الجولة السابقة'),
+    t('Tester notes', 'ملاحظات المختبِر'),
+    t('Evidence', 'أدلة الاختبار'),
+    t('Tested by', 'المختبِر'),
+    t('Signed-in account', 'الحساب المستخدم'),
+    t('Submitted (UTC)', 'تاريخ التسليم (UTC)'),
+  ];
+  const rows = scenarios(project).map((s, i) => {
+    const r = project.results[s.id] || emptyResult;
+    return [
+      formattedId(i),
+      s.group.title,
+      s.title,
+      s.steps,
+      s.expected,
+      statusText(ar)[r.status],
+      r.carried ? t('Yes', 'نعم') : '',
+      r.note,
+      r.files.map((f) => f.name).join('\n'),
+      project.tester,
+      project.submittedBy || '',
+      project.submittedAt.slice(0, 16).replace('T', ' '),
+    ];
+  });
+  save(project, toCsv([header, ...rows]), 'text/csv', '.csv');
+}
+
 export async function exportReport(project: Project, ar: boolean, mode: 'print' | 'html'): Promise<void> {
   if (!project.submittedAt || !project.tester.trim()) throw new Error('Submit results before exporting');
   const t = (en: string, arabic: string) => (ar ? arabic : en);
@@ -123,6 +172,7 @@ export async function exportReport(project: Project, ar: boolean, mode: 'print' 
         <h3 dir="auto">${esc(scenario.title)}</h3>
         ${field(t('Test steps', 'خطوات الاختبار'), scenario.steps)}
         ${field(t('Expected result', 'النتيجة المتوقعة'), scenario.expected)}
+        ${result?.carried ? `<small>${t('Kept from the previous test run', 'نتيجة محفوظة من الجولة السابقة')}</small>` : ''}
         ${field(t('Tester notes', 'ملاحظات المختبِر'), result?.note ?? '')}
         ${files ? `<h4>${t('Evidence', 'أدلة الاختبار')}</h4>${files}` : ''}
       </article>`);
@@ -136,18 +186,13 @@ export async function exportReport(project: Project, ar: boolean, mode: 'print' 
     <header><img src="${logo}" alt="LeapAI"><span>${title}</span></header>
     <h1 dir="auto">${esc(project.name)}</h1>
     <div class="meta">${meta(t('Project type', 'نوع المشروع'), kindText(ar)[project.type])}
-      ${meta(t('Tested by', 'المختبِر'), project.tester)}${meta(t('Submitted', 'تاريخ التسليم'), date)}</div>
+      ${meta(t('Tested by', 'المختبِر'), project.tester)}${meta(t('Submitted', 'تاريخ التسليم'), date)}
+      ${project.submittedBy ? meta(t('Signed-in account', 'الحساب المستخدم'), project.submittedBy) : ''}</div>
     <div class="stats"><div><b>${n}</b><span>${t('Scenarios', 'السيناريوهات')}</span></div>
       ${statuses.map((s) => `<div class="${s}"><b>${counts[s]}</b><span>${labels[s]}</span></div>`).join('')}</div>
     ${sections.join('')}
     <footer>${t('Submitted by', 'قدّم التقرير')} <strong><bdi>${esc(project.tester)}</bdi></strong> · <bdi>${esc(project.name)}</bdi> · <bdi>${esc(date)}</bdi></footer>
     </body></html>`;
   if (mode === 'print') return printDocument(html);
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-  link.download = safeName(`${project.name.slice(0, 65)} - QA - ${project.tester.slice(0, 50)}`) + '.html';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  save(project, html, 'text/html', '.html');
 }

@@ -66,7 +66,12 @@ const schema = z.object({
     .max(150),
   results: z.record(
     id,
-    z.object({ status: z.enum(statuses), note: info, files: z.array(file).max(maxAttachments) }),
+    z.object({
+      status: z.enum(statuses),
+      note: info,
+      files: z.array(file).max(maxAttachments),
+      carried: z.literal(true).optional(),
+    }),
   ),
   tester: z.string().trim().max(150),
   submittedAt: z.string().max(50),
@@ -196,6 +201,7 @@ export async function handle(
     if (input?.submit === true) {
       if (!p.tester || incomplete(p).length) return error(422);
       p.submittedAt = new Date().toISOString();
+      if (email) p.submittedBy = email;
     } else {
       p.submittedAt = '';
       p.tester = '';
@@ -206,7 +212,7 @@ export async function handle(
     if (!(await db.save(p.id, previous, body))) return error(409);
     if (p.submittedAt) notify?.('submitted', p, summarize(p));
     else if (!previous && !from) notify?.('ready', p, summarize(p));
-    return reply({ revision: p.revision, submittedAt: p.submittedAt, tester: p.tester });
+    return reply({ revision: p.revision, submittedAt: p.submittedAt, tester: p.tester, submittedBy: p.submittedBy });
   } catch (e) {
     // Log the kind of failure only. Messages can contain project data.
     console.error('API request failed:', (e as { code?: string }).code || (e as Error).name);

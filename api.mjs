@@ -19758,7 +19758,8 @@ function summarize(p) {
     passed: total("passed"),
     failed: total("failed"),
     blocked: total("blocked"),
-    archivedAt: p.archivedAt || ""
+    archivedAt: p.archivedAt || "",
+    submittedBy: p.submittedBy || ""
   };
 }
 var mimetypes = [
@@ -19818,7 +19819,12 @@ var schema = external_exports.object({
   ).min(1).max(150),
   results: external_exports.record(
     id,
-    external_exports.object({ status: external_exports.enum(statuses), note: info, files: external_exports.array(file2).max(maxAttachments) })
+    external_exports.object({
+      status: external_exports.enum(statuses),
+      note: info,
+      files: external_exports.array(file2).max(maxAttachments),
+      carried: external_exports.literal(true).optional()
+    })
   ),
   tester: external_exports.string().trim().max(150),
   submittedAt: external_exports.string().max(50)
@@ -19928,6 +19934,7 @@ async function handle(req, db, canPublish, { email: email3, notify } = {}) {
     if (input2?.submit === true) {
       if (!p.tester || incomplete(p).length) return error62(422);
       p.submittedAt = (/* @__PURE__ */ new Date()).toISOString();
+      if (email3) p.submittedBy = email3;
     } else {
       p.submittedAt = "";
       p.tester = "";
@@ -19938,7 +19945,7 @@ async function handle(req, db, canPublish, { email: email3, notify } = {}) {
     if (!await db.save(p.id, previous, body)) return error62(409);
     if (p.submittedAt) notify?.("submitted", p, summarize(p));
     else if (!previous && !from) notify?.("ready", p, summarize(p));
-    return reply({ revision: p.revision, submittedAt: p.submittedAt, tester: p.tester });
+    return reply({ revision: p.revision, submittedAt: p.submittedAt, tester: p.tester, submittedBy: p.submittedBy });
   } catch (e) {
     console.error("API request failed:", e.code || e.name);
     return error62(500);

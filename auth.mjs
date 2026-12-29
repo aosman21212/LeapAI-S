@@ -278,7 +278,14 @@ export async function createAuth(db, settings, sendCode, providers = {}, logins)
 
   async function profile(account) {
     if (account.role !== 'superadmin') return { ...account, sessionMinutes };
-    return { ...account, sessionMinutes, requests: await users.countDocuments({ requested: true, role: 'user', disabled: false }) };
+    // Superadmins from the settings may have asked too, but they already have access.
+    const requests = await users.countDocuments({
+      _id: { $nin: [...superadmins] },
+      requested: true,
+      role: 'user',
+      disabled: false,
+    });
+    return { ...account, sessionMinutes, requests };
   }
 
   async function create(input, actor) {

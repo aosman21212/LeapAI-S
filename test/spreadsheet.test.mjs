@@ -46,3 +46,13 @@ test('Import explains what is wrong and where', { skip }, async () => {
   ])
     await assert.rejects(readCases(new File([content], name)), (e) => e.problem === problem);
 });
+
+test('CSV export survives a round trip and cannot run formulas', { skip }, async () => {
+  const { parseCsv, toCsv } = await load();
+  const rows = [['المعرّف', 'a "b", c'], ['line 1\nline 2', ''], ['SC-001', '5 = 5 - 0']];
+  const text = toCsv(rows);
+  assert.ok(text.startsWith('\uFEFF"المعرّف"'));
+  assert.deepEqual(parseCsv(text), rows);
+  const risky = ['=1+1', '+1', '-1', '@SUM(A1)', '  =1', '\t=1', '\r=1'];
+  assert.deepEqual(parseCsv(toCsv([risky])), [risky.map((cell) => "'" + cell)]);
+});

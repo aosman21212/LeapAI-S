@@ -226,6 +226,15 @@ const server = createServer(async (req, res) => {
     res.end(JSON.stringify({ error: 'Request failed' }));
   }
 });
+// Removes evidence that no project uses. A failure is only logged, and the next run tries again.
+async function cleanEvidence() {
+  try {
+    const removed = await db.cleanEvidence();
+    if (removed) console.log('Removed unused evidence files: ' + removed);
+  } catch (error) {
+    if (!closing) console.error('Evidence cleanup failed:', error.code || error.name);
+  }
+}
 let closing = false;
 function closeStorage() {
   if (closing) return;
@@ -252,6 +261,10 @@ server.listen(port, host, async () => {
   console.log('QA Tester  ' + origin + '/qa');
   console.log('Storage    ' + db.description);
   console.log('Keep this window open. Press Ctrl+C to stop.');
+  if (db.cleanEvidence) {
+    void cleanEvidence();
+    setInterval(cleanEvidence, 24 * 3600000).unref();
+  }
   if (!company && process.platform === 'win32' && process.argv.includes('--open')) {
     const first = (await db.list()).length ? '/qa' : '/developer';
     const child = spawn(

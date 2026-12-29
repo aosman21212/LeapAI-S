@@ -352,6 +352,7 @@ export function TestDesk(props: TestProps) {
                 <StatusIcon status={r.status} size={16} />
                 {statusText(ar)[r.status]}
               </span>
+              {r.carried && <small>{t('Kept from the previous test run', 'من الجولة السابقة')}</small>}
             </div>
             <div className="flex pager">
               <span>{t(i + 1 + ' of ' + all.length, i + 1 + ' من ' + all.length)}</span>

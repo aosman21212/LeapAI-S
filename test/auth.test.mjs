@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { authSettings, createAuth } from '../auth.mjs';
 import driver from '../mongo-driver.cjs';
 import { redisLogins } from '../login-store.mjs';
+import { createMongoStore } from '../mongo-store.mjs';
 import { oauthSettings } from '../oauth.mjs';
 import redisDriver from '../redis-driver.cjs';
 
@@ -287,7 +288,9 @@ test('Sign-in needs only the password, and reset replaces it with an emailed cod
   );
   assert.ok(repeats.some((r) => r.status === 429), 'Unknown emails have the same limit');
   assert.equal(mails.length, count);
-  assert.equal((await send('/api/auth/signin', { body: { email, password: 'x'.repeat(17000) } })).status, 413);
+  // The server answers before reading everything, so the connection can close before the answer arrives.
+  const large = await send('/api/auth/signin', { body: { email, password: 'x'.repeat(17000) } }).catch((e) => e);
+  assert.ok(large.status === 413 || ['ECONNRESET', 'EPIPE'].includes(large.code), String(large.status ?? large));
   const reset = await ask('reset', { email });
   assert.equal((await verify({ ...reset, password: 'short' })).status, 400);
   await finish({ ...reset, password: 'a-new-password' });
@@ -519,6 +522,9 @@ test('Emails tell testers and publishers about projects, and deletion clears Mon
   current = { ...current, ...edited.res.data, tester: 'Tester' };
   const done = await arrived(() => post(tester, '/api/projects', { project: current, submit: true }));
   assert.deepEqual(done.sent.map((m) => m.to), ['dev@company.test']);
+  // The account comes from the session, whatever name was typed.
+  assert.equal(done.res.data.submittedBy, 'tester@company.test');
+  assert.equal((await send('/api/projects?id=site', { cookie: dev })).data.submittedBy, 'tester@company.test');
   // A new run is not announced, and its results go to the original publisher.
   const copy = { ...current, id: 'copy', revision: 0, results: {}, tester: '', submittedAt: '' };
   const run = await arrived(() => post(chief, '/api/projects', { project: copy, from: 'site' }));
@@ -540,6 +546,53 @@ test('Emails tell testers and publishers about projects, and deletion clears Mon
   assert.equal((await post(dev, '/api/projects/delete', { id: 'copy', revision: 2 })).status, 200);
   assert.equal(await db.collection('evidence').countDocuments(), 0);
   assert.equal(await db.collection('projects').countDocuments(), 1);
+});
+
+test('Cleanup deletes only old evidence that no project uses', { skip }, async (t) => {
+  const url = new URL(base);
+  url.pathname = '/leapqa_test_' + randomUUID().slice(0, 8);
+  const store = await createMongoStore(url.href);
+  t.after(async () => {
+    await store.db.dropDatabase();
+    await store.close();
+  });
+  const evidence = store.db.collection('evidence');
+  const now = Date.now();
+  const age = (days) => ({ $set: { createdAt: new Date(now - days * 86400000) } });
+  const add = async (id, change) => {
+    await store.putFile(id, new TextEncoder().encode(id), 'text/plain');
+    const last = await evidence.findOne({}, { sort: { $natural: -1 } });
+    assert.ok(last.createdAt instanceof Date);
+    await evidence.updateOne({ _id: last._id }, change);
+  };
+  await add('unused', age(8));
+  await add('used', age(30));
+  await add('archived', age(30));
+  await add('recent', age(6));
+  await add('undated', { $unset: { createdAt: '' } });
+  const file = (id) => ({ id, name: id, type: 'text/plain', size: id.length, url: '/api/files?id=' + id });
+  const save = (id, evidenceId) =>
+    store.save(id, 0, JSON.stringify({ ...project(), id, revision: 1, results: { s1: { status: 'failed', note: '', files: [file(evidenceId)] } } }));
+  await save('open', 'used');
+  await save('old', 'archived');
+  await store.archive('old', new Date().toISOString());
+
+  const left = async () => {
+    const found = [];
+    for (const id of ['unused', 'used', 'archived', 'recent', 'undated']) if (await store.getFile(id)) found.push(id);
+    return found;
+  };
+  assert.equal(await store.cleanEvidence(now), 1);
+  assert.deepEqual(await left(), ['used', 'archived', 'recent', 'undated']);
+  assert.equal(await store.cleanEvidence(now), 0);
+  // A week later the recent and undated files are old too.
+  assert.equal(await store.cleanEvidence(now + 8 * 86400000), 2);
+  assert.deepEqual(await left(), ['used', 'archived']);
+  // An unreadable project stops the cleanup before anything is deleted.
+  await add('orphan', age(30));
+  await store.db.collection('projects').insertOne({ _id: 'broken', project: { id: 'broken' } });
+  await assert.rejects(store.cleanEvidence(now));
+  assert.ok(await store.getFile('orphan'));
 });
 
 test('Roles limit publishing and account management', { skip }, async (t) => {
@@ -597,6 +650,17 @@ test('Roles limit publishing and account management', { skip }, async (t) => {
   assert.equal((await send('/api/projects', { cookie: user.cookie })).status, 401);
   assert.equal((await send('/api/auth/signin', { body: { email: user.email, password } })).data.error, 'disabled');
   assert.equal(await db.collection('sessions').countDocuments({ email: user.email }), 0);
+});
+
+test('A superadmin who chose Developer at sign-up is not counted as a request', { skip }, async (t) => {
+  const { send, join } = await start(t);
+  const chief = await join(boss, { developer: true });
+  const requests = async () => (await send('/api/auth/me', { cookie: chief.cookie })).data.requests;
+  assert.equal(await requests(), 0);
+  await join('dev@company.test', { developer: true });
+  assert.equal(await requests(), 1);
+  await send('/api/users/update', { cookie: chief.cookie, body: { email: 'dev@company.test', role: 'admin', disabled: false } });
+  assert.equal(await requests(), 0);
 });
 
 test('Google and GitHub sign-in check state, verified emails and account rules', { skip }, async (t) => {

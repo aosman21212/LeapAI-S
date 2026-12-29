@@ -53,6 +53,16 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
+// The byte order mark makes Excel read Arabic text correctly.
+export function toCsv(rows: string[][]): string {
+  const cell = (text: string) => {
+    // Excel runs cells that start like a formula. An apostrophe keeps them as text.
+    const safe = /^\s*[=+\-@]|^[\t\r\n]/.test(text) ? "'" + text : text;
+    return '"' + safe.replace(/"/g, '""') + '"';
+  };
+  return '\uFEFF' + rows.map((row) => row.map(cell).join(',') + '\r\n').join('');
+}
+
 export function toCases(rows: string[][]): Imported[] {
   const plain = (text = '') => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   const find = (row: string[] = [], key: keyof typeof names) =>

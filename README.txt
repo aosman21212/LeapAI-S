@@ -57,8 +57,9 @@ LOCAL TESTING WITH DOCKER
    It starts a local MongoDB for testing. To use your own server, remove
    mongo from COMPOSE_PROFILES and change MONGODB_URI.
 2. Run: docker compose up -d --build
-3. Open https://localhost:8443/qa and choose Create an account.
-   The browser warns about the local certificate the first time.
+3. Open http://localhost:8080/qa and choose Create an account.
+   https://localhost:8443/qa also works, but the browser warns about
+   the local certificate.
 4. Optional: to read emails and codes at http://localhost:8025, set
    COMPOSE_PROFILES=mongo,mail and run step 2 again. Without a mail server,
    Forgot password does not work.
@@ -76,6 +77,8 @@ npm ci --ignore-scripts    Install the tools
 npm run typecheck          Check the types
 npm run build              Rebuild the web and API bundles after editing src
 npm test                   Run the tests
+npm run test:journey       Test the developer and QA tester pages in Chrome
+npm run checksums          Refresh SHA256SUMS.txt before committing
 
 Many tests are skipped unless these point at disposable servers:
   TEST_MONGODB_URI         MongoDB, without a database name

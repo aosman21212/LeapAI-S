@@ -30,7 +30,7 @@ td:first-child{width:36%}
 <h2>1. How it runs</h2>
 <div class="flow"><div class="box"><b>Browser</b>HTTPS, port 443</div><div class="arr">→</div><div class="box"><b>Your HTTPS proxy</b>nginx or a gateway</div><div class="arr">→</div><div class="box app"><b>App container</b>127.0.0.1:8787<br>(HTTP)</div><div class="arr">→</div><div class="stack"><div class="box"><b>MongoDB</b>required</div><div class="box"><b>Mail server (SMTP)</b>required</div><div class="box"><b>Redis</b>optional</div></div></div>
 <ul>
-<li>One container serves the web pages and the API. All data, including uploaded files, is in MongoDB.</li>
+<li>One container serves the web pages and the API. All data, including uploaded files, is in MongoDB. Uploaded files that no project uses are deleted after about 7 days.</li>
 <li>The container has a read-only file system, no extra privileges, and does not run as root.</li>
 <li>The app port is open only on the server itself. Your proxy provides HTTPS.</li>
 </ul>

@@ -4,6 +4,7 @@ import {
   KeyRound,
   Send,
   FileText,
+  FileSpreadsheet,
   ArrowLeftRight,
   Check,
   Plus,
@@ -14,6 +15,7 @@ import {
   ChevronRight,
   Copy,
   RefreshCw,
+  RotateCcw,
   LoaderCircle,
   X,
   Pencil,
@@ -28,6 +30,7 @@ import {
   summarize,
   emptyResult,
   incomplete,
+  passedResults,
   formattedId,
   uid,
   type Project,
@@ -37,7 +40,7 @@ import {
 import { Developer, Outline } from './developer-form';
 import { ProjectPicker, projectUrl } from './project-picker';
 import { CaseList, TestDesk } from './testing';
-import { exportReport } from './report';
+import { exportCsv, exportReport } from './report';
 
 type Dialog = 'projects' | 'access' | 'help' | 'submit' | 'reports' | 'export' | 'sent' | 'newrun';
 type Feedback = { en: string; ar: string; conflict?: boolean };
@@ -54,7 +57,7 @@ async function persist(project: Project, submit = false, from?: string) {
     keepalive: !submit && JSON.stringify(project).length < 18000,
   });
   if (!res.ok) throw Error(String(res.status));
-  return (await res.json()) as Pick<Project, 'revision' | 'tester' | 'submittedAt'>;
+  return (await res.json()) as Pick<Project, 'revision' | 'tester' | 'submittedAt' | 'submittedBy'>;
 }
 const loadError = {
   en: 'Could not load the project list. Check the connection and retry.',
@@ -141,6 +144,14 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
   const company = document.documentElement.dataset.company === 'true';
   const summaries = projectList(list, company, ar);
   const unfinished = incomplete(p);
+  const total = summarize(p),
+    canRetest = total.passed > 0 && total.passed < total.count;
+  const submitter = p.submittedBy && (
+    <>
+      {' '}
+      (<bdi>{p.submittedBy}</bdi>)
+    </>
+  );
   const update = (x: Project) => {
     live.current = x;
     setProject(x);
@@ -244,7 +255,7 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
   function patch(id: string, r: Partial<Result>) {
     const x = live.current;
     if (x.submittedAt || busy || loading) return;
-    update({ ...x, results: { ...x.results, [id]: { ...(x.results[id] || emptyResult), ...r } } });
+    update({ ...x, results: { ...x.results, [id]: { ...(x.results[id] || emptyResult), ...r, carried: undefined } } });
     dirty.current = true;
     setSaving(true);
     clearTimeout(timer.current);
@@ -295,6 +306,7 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
           results: {},
           tester: '',
           submittedAt: '',
+          submittedBy: undefined,
           archivedAt: undefined,
         });
         draftDirty.current = copy;
@@ -361,11 +373,12 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
       setBusy(false);
     }
   }
-  async function startRun() {
+  async function startRun(keepPassed = false) {
     setBusy(true);
     try {
-      const fresh: Project = { ...p, id: uid(), revision: 0, results: {}, submittedAt: '', tester: '' };
+      const fresh: Project = { ...p, id: uid(), revision: 0, results: keepPassed ? passedResults(p) : {}, submittedAt: '', tester: '' };
       delete fresh.archivedAt;
+      delete fresh.submittedBy;
       const saved = { ...fresh, ...(await persist(fresh, false, p.id)) };
       choose(saved);
       updateList(saved);
@@ -376,11 +389,12 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
       setBusy(false);
     }
   }
-  async function download(mode: 'print' | 'html') {
+  async function download(mode: 'print' | 'html' | 'csv') {
     setBusy(true);
     modalFail(null);
     try {
-      await exportReport(p, ar, mode);
+      if (mode === 'csv') exportCsv(p, ar);
+      else await exportReport(p, ar, mode);
     } catch {
       modalFail({
         en: 'Could not export the report. Check the connection and try again.',
@@ -591,7 +605,8 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                   <Check size={18} />
                   <span className="grow">
                     {t('Submitted by ', 'أرسلها ')}
-                    <bdi>{p.tester}</bdi> · {when(p.submittedAt)}
+                    <bdi>{p.tester}</bdi>
+                    {submitter} · {when(p.submittedAt)}
                   </span>
                   <button className="link" onClick={() => show('newrun')}>
                     <RefreshCw size={16} />
@@ -855,6 +870,7 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                   <span>
                     {t('Tested by ', 'اختبره ')}
                     <bdi>{p.tester}</bdi>
+                    {submitter}
                   </span>
                   <small>{when(p.submittedAt)}</small>
                 </div>
@@ -868,6 +884,10 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                   <button className="btn" disabled={busy} onClick={() => void download('print')}>
                     <Printer size={16} />
                     {t('Print / Save PDF', 'طباعة أو حفظ PDF')}
+                  </button>
+                  <button className="btn" disabled={busy} onClick={() => void download('csv')}>
+                    <FileSpreadsheet size={16} />
+                    {t('Excel (CSV)', 'Excel (CSV)')}
                   </button>
                   {action(
                     t('Download HTML', 'تنزيل HTML'),
@@ -885,7 +905,21 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                     'ستبدأ جولة جديدة دون نتائج مسبقة، وسيظل التقرير السابق وأدلته متاحين في التقارير.',
                   )}
                 </p>
+                {canRetest && (
+                  <p>
+                    {t(
+                      'To repeat only the scenarios that did not pass, choose “Retest failed and blocked only”. Passed results and their evidence are kept and marked.',
+                      'لإعادة السيناريوهات التي لم تنجح فقط، اختر «إعادة الفاشلة والمتعذّرة فقط». تبقى النتائج الناجحة وأدلتها مع تمييزها.',
+                    )}
+                  </p>
+                )}
                 <div className="modal-actions">
+                  {canRetest && (
+                    <button className="btn" disabled={busy} onClick={() => void startRun(true)}>
+                      <RotateCcw size={16} />
+                      {t('Retest failed and blocked only', 'إعادة الفاشلة والمتعذّرة فقط')}
+                    </button>
+                  )}
                   {action(
                     t('Start test run', 'بدء الاختبار'),
                     () => void startRun(),

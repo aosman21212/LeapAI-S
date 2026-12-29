@@ -1,0 +1,6 @@
+# Checksums and shell files need the same line endings on every computer.
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.woff2 binary
+*.pdf binary

@@ -3,7 +3,8 @@ export type Kind = (typeof projectTypes)[number];
 export const statuses = ['passed', 'failed', 'blocked', 'untested'] as const;
 export type Status = (typeof statuses)[number];
 export type Evidence = { id: string; name: string; type: string; size: number; url: string };
-export type Result = { status: Status; note: string; files: Evidence[] };
+// `carried` marks a passed result kept from the previous test run instead of being tested again.
+export type Result = { status: Status; note: string; files: Evidence[]; carried?: true };
 export type Scenario = { id: string; title: string; steps: string; expected: string };
 export type UseCase = { id: string; title: string; scenarios: Scenario[] };
 export type Project = {
@@ -16,6 +17,8 @@ export type Project = {
   results: Record<string, Result>;
   tester: string;
   submittedAt: string;
+  // Set only by the server: the account that submitted the results. `tester` is typed by hand.
+  submittedBy?: string;
   // Set only by the server. Archived projects are read-only and hidden from testers.
   archivedAt?: string;
   // The email of whoever published the project. The API never returns it.
@@ -25,6 +28,7 @@ export type Summary = Pick<Project, 'id' | 'revision' | 'name' | 'type' | 'teste
   count: number;
   done: number;
   archivedAt: string;
+  submittedBy: string;
 } & Record<Exclude<Status, 'untested'>, number>;
 export const emptyResult: Result = { status: 'untested', note: '', files: [] };
 export function uid() {
@@ -54,6 +58,14 @@ export function blankProject(): Project {
 export function scenarios(p: Project) {
   return p.cases.flatMap((c) => c.scenarios.map((s) => ({ ...s, group: c })));
 }
+// Passed results for a run that repeats only the failed and blocked scenarios.
+export function passedResults(p: Project): Project['results'] {
+  return Object.fromEntries(
+    Object.entries(p.results)
+      .filter(([, r]) => r.status === 'passed')
+      .map(([id, r]) => [id, { ...r, carried: true as const }]),
+  );
+}
 export function needsEvidence(r: Result) {
   return (r.status === 'failed' || r.status === 'blocked') && !r.note.trim() && !r.files.length;
 }
@@ -81,6 +93,7 @@ export function summarize(p: Project): Summary {
     failed: total('failed'),
     blocked: total('blocked'),
     archivedAt: p.archivedAt || '',
+    submittedBy: p.submittedBy || '',
   };
 }
 export function countOf(p: Summary, status: Status) {

@@ -10,6 +10,8 @@
     "start": "node server.mjs",
     "build": "node tools/build.mjs",
     "test": "node --test",
+    "test:journey": "node tools/journey.mjs",
+    "checksums": "node tools/checksums.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
