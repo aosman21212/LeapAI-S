@@ -4,11 +4,11 @@ import {
   ChevronUp,
   Eye,
   Folder,
+  FolderOpen,
   EyeOff,
   KeyRound,
   Plus,
   Trash2,
-  Layers3,
   Copy,
   Info,
   FileUp,
@@ -18,6 +18,7 @@ import {
   blankCase,
   blankScenario,
   uid,
+  formattedId,
   projectTypes,
   validEndpoint,
   type Project,
@@ -47,31 +48,7 @@ const blankSc = (s: Scenario) => !s.title && !s.steps && !s.expected;
 const blank = (c: UseCase) => !c.title && c.scenarios.every(blankSc);
 // Every new project starts with one empty use case. Show it as an empty list.
 const listed = (p: Project) => (p.cases.every(blank) ? [] : p.cases);
-export function Outline({ p }: { p: Project }) {
-  const t = useText(),
-    cases = listed(p);
-  const jump = (id: string) =>
-    document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  return (
-    <div className="cases">
-      <div className="case-search">
-        <h2>
-          {t('Use cases', 'حالات الاستخدام')}
-          <span className="counter">{cases.length}</span>
-        </h2>
-      </div>
-      {cases.map((c, i) => (
-        <button key={c.id} className="case-heading" onClick={() => jump('case-' + c.id)}>
-          <Folder size={18} />
-          <span className="grow">
-            <bdi>{c.title || t('Use case', 'حالة الاستخدام') + ' ' + (i + 1)}</bdi>
-          </span>
-          <small>{c.scenarios.length}</small>
-        </button>
-      ))}
-    </div>
-  );
-}
+export const countCases = (p: Project) => listed(p).length;
 export function Developer({ p, update, send, notice }: Props) {
   const ar = useContext(Language),
     t = useText(),
@@ -80,7 +57,11 @@ export function Developer({ p, update, send, notice }: Props) {
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [warning, warn] = useState('');
   const [popup, setPopup] = useState<Popup | null>(null);
-  const cases = listed(p);
+  const cases = listed(p),
+    all = cases.flatMap((c) => c.scenarios),
+    ready = !!p.name.trim() && validEndpoint(p);
+  // A project that is already with QA opens on its scenarios.
+  const [details, showDetails] = useState(!(p.revision && ready));
   const fields = p.access,
     types = kindText(ar);
   function edit(patch: Partial<Project>) {
@@ -151,6 +132,7 @@ export function Developer({ p, update, send, notice }: Props) {
       );
       jump(key);
     };
+    if (!ready) showDetails(true);
     if (!p.name.trim()) return missing('name');
     if (!validEndpoint(p)) {
       jump('endpoint');
@@ -212,141 +194,181 @@ export function Developer({ p, update, send, notice }: Props) {
             {warning}
           </div>
         )}
-        <div className="dev-layout">
-          <section className="card dev-info">
-            <h2>
-              <Layers3 />
-              {t('Project details', 'تفاصيل المشروع')}
-            </h2>
-            <label>
-              {t('Project name', 'اسم المشروع')}
-              <input
-                id="name"
-                dir="auto"
-                placeholder={t('Enter project name', 'أدخل اسم المشروع')}
-                value={p.name}
-                maxLength={200}
-                onChange={(e) => edit({ name: e.target.value })}
-                required
-              />
-            </label>
-            <label>
-              {t('Project type', 'نوع المشروع')}
-              <span className="type-field">
-                <KindIcon type={p.type} />
-                <select
-                  value={p.type}
-                  onChange={(e) => {
-                    const type = e.target.value as Kind;
-                    edit({ type, access: { ...p.access, endpoint: '', user: '', password: '' } });
-                  }}
+        <div className="split">
+          <aside className="card outline">
+            <div className="flex between">
+              <h2 className="label">{t('Use cases', 'حالات الاستخدام')}</h2>
+              <small className="mono">
+                {t(
+                  all.length + (all.length === 1 ? ' scenario' : ' scenarios'),
+                  'السيناريوهات: ' + all.length,
+                )}
+              </small>
+            </div>
+            {cases.length > 0 && (
+              <nav aria-label={t('Use cases', 'حالات الاستخدام')}>
+                {cases.map((c, i) => (
+                  <button
+                    type="button"
+                    key={c.id}
+                    className="case-heading"
+                    onClick={() =>
+                      document
+                        .getElementById('case-' + c.id)
+                        ?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+                    }
+                  >
+                    {collapsed.includes(c.id) ? <Folder size={18} /> : <FolderOpen size={18} />}
+                    <span className="grow">
+                      {i + 1}. <bdi>{c.title || t('Use case', 'حالة الاستخدام')}</bdi>
+                    </span>
+                    <small className="mono">{c.scenarios.length}</small>
+                  </button>
+                ))}
+              </nav>
+            )}
+            <button type="button" className="btn dashed" onClick={() => openCase()}>
+              <Plus size={18} />
+              {t('Add use case', 'إضافة حالة استخدام')}
+            </button>
+            <button type="button" className="link" onClick={() => setImporting(true)}>
+              <FileUp size={16} />
+              {t('Import from Excel or CSV', 'استيراد من Excel أو CSV')}
+            </button>
+          </aside>
+          <div className="stack">
+            <section className="card">
+              <header className="card-head">
+                <button
+                  type="button"
+                  className="card-toggle"
+                  aria-expanded={details}
+                  onClick={() => showDetails(!details)}
                 >
-                  {projectTypes.map((k) => (
-                    <option key={k} value={k}>
-                      {types[k]}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={16} />
-              </span>
-            </label>
-            <hr />
-            <h2>
-              <KeyRound />
-              {t('Test access', 'بيانات الاختبار')}
-            </h2>
-            <label>
-              {endpoints(ar)[p.type]}
-              <input
-                id="endpoint"
-                dir="ltr"
-                type={p.type === 'whatsapp' ? 'tel' : 'text'}
-                value={fields.endpoint}
-                maxLength={2048}
-                onChange={(e) => access({ endpoint: e.target.value })}
-                placeholder={
-                  p.type === 'whatsapp'
-                    ? '+966 5X XXX XXXX'
-                    : p.type === 'website' || p.type === 'api'
-                      ? 'https://test.example.com'
-                      : t('Enter access details', 'أدخل بيانات الوصول')
-                }
-                required
-              />
-            </label>
-            {p.type !== 'whatsapp' && (
-              <>
+                  {details ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+                  <h2>{t('Project details', 'تفاصيل المشروع')}</h2>
+                </button>
+                {!details && <small>{types[p.type]}</small>}
+              </header>
+              <div className="dev-info" hidden={!details}>
                 <label>
-                  {p.type === 'api'
-                    ? t('Client ID', 'معرّف العميل')
-                    : t('Test username or email', 'اسم مستخدم الاختبار أو بريده')}
+                  {t('Project name', 'اسم المشروع')}
                   <input
-                    autoComplete="off"
+                    id="name"
                     dir="auto"
-                    maxLength={500}
-                    placeholder={t('Optional', 'اختياري')}
-                    value={fields.user}
-                    onChange={(e) => access({ user: e.target.value })}
+                    placeholder={t('Enter project name', 'أدخل اسم المشروع')}
+                    value={p.name}
+                    maxLength={200}
+                    onChange={(e) => edit({ name: e.target.value })}
+                    required
                   />
                 </label>
                 <label>
-                  {p.type === 'api'
-                    ? t('Test token', 'رمز وصول الاختبار')
-                    : t('Test password', 'كلمة مرور الاختبار')}
-                  <span className="pass-field">
-                    <input
-                      dir="ltr"
-                      type={show ? 'text' : 'password'}
-                      placeholder={t('Optional', 'اختياري')}
-                      autoComplete="new-password"
-                      maxLength={500}
-                      value={fields.password}
-                      onChange={(e) => access({ password: e.target.value })}
-                    />
-                    <button
-                      className="icon quiet"
-                      type="button"
-                      onClick={() => setShow(!show)}
-                      aria-label={t('Show or hide password', 'إظهار كلمة المرور أو إخفاؤها')}
+                  {t('Project type', 'نوع المشروع')}
+                  <span className="type-field">
+                    <KindIcon type={p.type} />
+                    <select
+                      value={p.type}
+                      onChange={(e) => {
+                        const type = e.target.value as Kind;
+                        edit({ type, access: { ...p.access, endpoint: '', user: '', password: '' } });
+                      }}
                     >
-                      {show ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
+                      {projectTypes.map((k) => (
+                        <option key={k} value={k}>
+                          {types[k]}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={16} />
                   </span>
                 </label>
-              </>
-            )}
-            <label>
-              {t('Access notes', 'ملاحظات الوصول')}
-              <textarea
-                maxLength={8000}
-                rows={3}
-                value={fields.notes}
-                dir="auto"
-                onChange={(e) => access({ notes: e.target.value })}
-                placeholder={t('Optional setup instructions', 'تعليمات إضافية (اختياري)')}
-              />
-            </label>
-            <div className="tip">
-              <Info size={16} />
-              {t(
-                'Use test accounts only. Anyone with workspace access can view these details.',
-                'استخدم حسابات اختبار فقط. يمكن لجميع من لديهم وصول إلى مساحة العمل عرض هذه البيانات.',
-              )}
-            </div>
-          </section>
-          <section className="card dev-cases">
-            <div className="flex between wrap">
-              <h2>
-                {t('Use cases', 'حالات الاستخدام')}
-                <span className="counter">{cases.length}</span>
-              </h2>
-              <button type="button" className="link" onClick={() => setImporting(true)}>
-                <FileUp size={16} />
-                {t('Import from Excel or CSV', 'استيراد من Excel أو CSV')}
-              </button>
-            </div>
+                <h3>
+                  <KeyRound size={18} />
+                  {t('Test access', 'بيانات الاختبار')}
+                </h3>
+                <label className="full">
+                  {endpoints(ar)[p.type]}
+                  <input
+                    id="endpoint"
+                    dir="ltr"
+                    type={p.type === 'whatsapp' ? 'tel' : 'text'}
+                    value={fields.endpoint}
+                    maxLength={2048}
+                    onChange={(e) => access({ endpoint: e.target.value })}
+                    placeholder={
+                      p.type === 'whatsapp'
+                        ? '+966 5X XXX XXXX'
+                        : p.type === 'website' || p.type === 'api'
+                          ? 'https://test.example.com'
+                          : t('Enter access details', 'أدخل بيانات الوصول')
+                    }
+                    required
+                  />
+                </label>
+                {p.type !== 'whatsapp' && (
+                  <>
+                    <label>
+                      {p.type === 'api'
+                        ? t('Client ID', 'معرّف العميل')
+                        : t('Test username or email', 'اسم مستخدم الاختبار أو بريده')}
+                      <input
+                        autoComplete="off"
+                        dir="auto"
+                        maxLength={500}
+                        placeholder={t('Optional', 'اختياري')}
+                        value={fields.user}
+                        onChange={(e) => access({ user: e.target.value })}
+                      />
+                    </label>
+                    <label>
+                      {p.type === 'api'
+                        ? t('Test token', 'رمز وصول الاختبار')
+                        : t('Test password', 'كلمة مرور الاختبار')}
+                      <span className="pass-field">
+                        <input
+                          dir="ltr"
+                          type={show ? 'text' : 'password'}
+                          placeholder={t('Optional', 'اختياري')}
+                          autoComplete="new-password"
+                          maxLength={500}
+                          value={fields.password}
+                          onChange={(e) => access({ password: e.target.value })}
+                        />
+                        <button
+                          className="icon quiet"
+                          type="button"
+                          onClick={() => setShow(!show)}
+                          aria-label={t('Show or hide password', 'إظهار كلمة المرور أو إخفاؤها')}
+                        >
+                          {show ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </span>
+                    </label>
+                  </>
+                )}
+                <label className="full">
+                  {t('Access notes', 'ملاحظات الوصول')}
+                  <textarea
+                    maxLength={8000}
+                    rows={3}
+                    value={fields.notes}
+                    dir="auto"
+                    onChange={(e) => access({ notes: e.target.value })}
+                    placeholder={t('Optional setup instructions', 'تعليمات إضافية (اختياري)')}
+                  />
+                </label>
+                <div className="tip">
+                  <Info size={16} />
+                  {t(
+                    'Use test accounts only. Anyone with workspace access can view these details.',
+                    'استخدم حسابات اختبار فقط. يمكن لجميع من لديهم وصول إلى مساحة العمل عرض هذه البيانات.',
+                  )}
+                </div>
+              </div>
+            </section>
             {!cases.length && (
-              <p className="dev-empty">
+              <p className="card dev-empty">
                 {t(
                   'No use cases yet. Add one, or import them from a file.',
                   'لا توجد حالات استخدام بعد. أضف حالة أو استوردها من ملف.',
@@ -354,17 +376,26 @@ export function Developer({ p, update, send, notice }: Props) {
               </p>
             )}
             {cases.map((c, i) => (
-              <article className="dev-case" key={c.id} id={'case-' + c.id}>
-                <div className="flex between dev-case-title">
+              <article className="card dev-case" key={c.id} id={'case-' + c.id}>
+                <header className="card-head">
                   <button
-                    className="link"
+                    className="card-toggle"
                     type="button"
                     onClick={() => toggle(c.id)}
                     aria-expanded={!collapsed.includes(c.id)}
                   >
-                    {collapsed.includes(c.id) ? <ChevronDown size={18} /> : <ChevronUp size={18} />}{' '}
-                    {t('Use case', 'حالة الاستخدام')} {i + 1}
-                    {c.title && ' · ' + c.title}
+                    {collapsed.includes(c.id) ? <ChevronDown size={20} /> : <ChevronUp size={20} />}
+                    <h2>
+                      <span>
+                        {t('Use case', 'حالة الاستخدام')} {i + 1}
+                        {c.title && (
+                          <>
+                            {' · '}
+                            <bdi>{c.title}</bdi>
+                          </>
+                        )}
+                      </span>
+                    </h2>
                   </button>
                   <div className="flex">
                     <button
@@ -394,12 +425,15 @@ export function Developer({ p, update, send, notice }: Props) {
                       </button>
                     )}
                   </div>
-                </div>
-                <div className="dev-case-content" hidden={collapsed.includes(c.id)}>
+                </header>
+                <div hidden={collapsed.includes(c.id)}>
                   <ul className="dev-list">
                     {c.scenarios.map((s, j) => (
                       <li key={s.id} className="dev-sc">
                         <button type="button" className="dev-open" onClick={() => editScenario(c, s)}>
+                          <span className="scid" dir="ltr">
+                            {formattedId(all.indexOf(s))}
+                          </span>
                           <strong>
                             <bdi>{s.title || t('Scenario', 'السيناريو') + ' ' + (j + 1)}</bdi>
                           </strong>
@@ -442,22 +476,20 @@ export function Developer({ p, update, send, notice }: Props) {
                       </li>
                     ))}
                   </ul>
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => openScenario(c, blankScenario(), t('Add scenario', 'إضافة سيناريو'))}
-                  >
-                    <Plus size={16} />
-                    {t('Add scenario', 'إضافة سيناريو')}
-                  </button>
+                  <footer className="card-foot">
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => openScenario(c, blankScenario(), t('Add scenario', 'إضافة سيناريو'))}
+                    >
+                      <Plus size={18} />
+                      {t('Add scenario', 'إضافة سيناريو')}
+                    </button>
+                  </footer>
                 </div>
               </article>
             ))}
-            <button type="button" className="btn" onClick={() => openCase()}>
-              <Plus size={16} />
-              {t('Add use case', 'إضافة حالة استخدام')}
-            </button>
-          </section>
+          </div>
         </div>
       </form>
     </>

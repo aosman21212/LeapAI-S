@@ -119,11 +119,11 @@ const assets = new Set([
   '/app.js',
   '/app.css',
   '/leapai.webp',
-  '/leapai-dark.webp',
+  '/leapai-light.webp',
   '/mark.png',
-  '/wix-madefor-display.woff2',
+  '/red-hat-display.woff2',
   '/instrument-sans.woff2',
-  '/red-hat-mono.woff2',
+  '/source-code-pro.woff2',
   '/noto-arabic.woff2',
 ]);
 const problem = (status, error) => Response.json({ error }, { status });

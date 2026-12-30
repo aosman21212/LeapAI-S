@@ -1,25 +1,25 @@
 import { useContext, useEffect, useState } from 'react';
-import { AlertCircle, FlaskConical, FolderOpen, LoaderCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowRight, FolderOpen, LoaderCircle, RefreshCw } from 'lucide-react';
 import { countOf, statuses, type Status, type Summary } from './model';
 import { projectUrl } from './project-picker';
 import {
   dateLocale,
-  KindIcon,
+  KindTile,
   kindText,
   Language,
   ProjectState,
   ResultTrack,
   StatusIcon,
   statusText,
-  Tallies,
   useText,
 } from './shared';
 import { call, HelpContent, HelpModal, Shell, useLanguage } from './shell';
 
 const countsOf = (projects: Summary[]) =>
-  Object.fromEntries(
-    statuses.map((s) => [s, projects.reduce((sum, p) => sum + countOf(p, s), 0)]),
-  ) as Record<Status, number>;
+  Object.fromEntries(statuses.map((s) => [s, projects.reduce((sum, p) => sum + countOf(p, s), 0)])) as Record<
+    Status,
+    number
+  >;
 
 export default function Dashboard() {
   const [ar, switchLanguage] = useLanguage(),
@@ -41,19 +41,22 @@ export default function Dashboard() {
       <div className="app" dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'}>
         <Shell
           page="dashboard"
-          wide
           title={t('Dashboard', 'لوحة النتائج')}
+          subtitle={t(
+            'Overview of active QA test runs and scenario coverage across projects',
+            'نظرة عامة على جولات الاختبار وتغطية السيناريوهات في جميع المشاريع',
+          )}
           switchLanguage={switchLanguage}
           help={() => setHelp(true)}
           actions={
             <>
               <button className="btn" onClick={() => void load()}>
-                <RefreshCw size={16} />
+                <RefreshCw size={18} />
                 {t('Refresh', 'تحديث')}
               </button>
               <a className="btn primary" href="/qa">
-                <FlaskConical size={16} />
                 {t('Go to projects', 'الانتقال إلى المشاريع')}
+                <ArrowRight size={18} className="flip" />
               </a>
             </>
           }
@@ -115,44 +118,70 @@ function Results({ projects }: { projects: Summary[] }) {
     open: t('Needs testing', 'بانتظار الاختبار'),
     submitted: t('Submitted', 'المُرسلة'),
   };
-  const counts = countsOf(visible),
-    total = visible.reduce((sum, p) => sum + p.count, 0),
-    open = visible.filter((p) => !p.submittedAt).length;
+  // The summary always covers every project. The filter only changes the table.
+  const counts = countsOf(projects),
+    total = projects.reduce((sum, p) => sum + p.count, 0),
+    tested = total - counts.untested,
+    open = projects.filter((p) => !p.submittedAt).length;
   return (
     <>
-      <div className="dash-bar">
-        <div className="picker-filters" role="group" aria-label={t('Project status', 'حالة المشروع')}>
+      {total > 0 && (
+        <section className="summary" aria-label={t('All results', 'مجمل النتائج')}>
+          <div className="card overview">
+            <div className="flex between">
+              <div>
+                <p className="label">{t('Scenarios tested', 'السيناريوهات المختبَرة')}</p>
+                <p className="overview-total">
+                  <strong>{tested}</strong> {t(`of ${total} total scenarios`, `من أصل ${total} سيناريو`)}
+                </p>
+              </div>
+              <span className="pill tint">
+                {/* Rounded down, so 100% always means that nothing is left. */}
+                {t(
+                  Math.floor((tested / total) * 100) + '% complete',
+                  'اكتمل ' + Math.floor((tested / total) * 100) + '%',
+                )}
+              </span>
+            </div>
+            <div>
+              <ResultTrack counts={counts} large />
+              <small>
+                {t(
+                  `${projects.length} ${projects.length === 1 ? 'project' : 'projects'} · ${open} ${open === 1 ? 'needs' : 'need'} testing · ${projects.length - open} submitted`,
+                  `المشاريع: ${projects.length} · بانتظار الاختبار: ${open} · المُرسلة: ${projects.length - open}`,
+                )}
+              </small>
+            </div>
+          </div>
+          <dl className="stats">
+            {statuses.map((status) => (
+              <div className={'card stat ' + status} key={status}>
+                <dt>
+                  {labels[status]}
+                  <StatusIcon status={status} size={20} />
+                </dt>
+                <dd>{counts[status]}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      <div className="toolbar">
+        <div className="segments" role="group" aria-label={t('Project status', 'حالة المشروع')}>
           {(['all', 'open', 'submitted'] as const).map((key) => (
             <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
               {filters[key]}
             </button>
           ))}
         </div>
-        <p role="status">
+        <small role="status">
           {t(
-            visible.length + (visible.length === 1 ? ' project' : ' projects'),
-            'عدد المشاريع: ' + visible.length,
+            'Showing ' + visible.length + (visible.length === 1 ? ' project' : ' projects'),
+            'المشاريع المعروضة: ' + visible.length,
           )}
-          {filter === 'all' &&
-            ' · ' +
-              t(open + (open === 1 ? ' needs testing' : ' need testing'), 'بانتظار الاختبار: ' + open)}
-        </p>
+        </small>
       </div>
-      {total > 0 && (
-        <section className="card overview" aria-label={t('All results', 'مجمل النتائج')}>
-          <div className="overview-head">
-            <div>
-              <p>{t('Scenarios tested', 'السيناريوهات المختبَرة')}</p>
-              <strong>
-                {total - counts.untested} <span>{t('of ', 'من ') + total}</span>
-              </strong>
-            </div>
-            <Tallies counts={counts} />
-          </div>
-          <ResultTrack counts={counts} large />
-        </section>
-      )}
-      <div className="card">
+      <div className="card table-card">
         <table className="dash-table">
           <caption className="sr">
             {t('Scenario results for each project', 'نتائج السيناريوهات لكل مشروع')}
@@ -160,7 +189,9 @@ function Results({ projects }: { projects: Summary[] }) {
           <thead>
             <tr>
               <th scope="col">{t('Project', 'المشروع')}</th>
-              <th scope="col">{t('Results', 'النتائج')}</th>
+              <th scope="col" className="bar-cell">
+                {t('Results', 'النتائج')}
+              </th>
               {statuses.map((status) => (
                 <th scope="col" className="number" key={status}>
                   {labels[status]}
@@ -174,7 +205,7 @@ function Results({ projects }: { projects: Summary[] }) {
               <tr key={p.id}>
                 <th scope="row">
                   <a href={projectUrl(p.id)}>
-                    <KindIcon type={p.type} size={20} />
+                    <KindTile type={p.type} />
                     <span>
                       <bdi>{p.name}</bdi>
                       <small>
@@ -185,10 +216,9 @@ function Results({ projects }: { projects: Summary[] }) {
                             <bdi>{p.tester}</bdi>
                             {' · '}
                             <bdi>
-                              {new Date(p.submittedAt).toLocaleDateString(
-                                dateLocale(ar),
-                                { dateStyle: 'medium' },
-                              )}
+                              {new Date(p.submittedAt).toLocaleDateString(dateLocale(ar), {
+                                dateStyle: 'medium',
+                              })}
                             </bdi>
                           </>
                         )}

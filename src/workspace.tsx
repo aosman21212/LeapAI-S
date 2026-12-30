@@ -37,9 +37,9 @@ import {
   type Result,
   type Summary,
 } from './model';
-import { Developer, Outline } from './developer-form';
+import { countCases, Developer } from './developer-form';
 import { ProjectPicker, projectUrl } from './project-picker';
-import { CaseList, TestDesk } from './testing';
+import { TestDesk } from './testing';
 import { exportCsv, exportReport } from './report';
 
 type Dialog = 'projects' | 'access' | 'help' | 'submit' | 'reports' | 'export' | 'sent' | 'newrun';
@@ -255,7 +255,10 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
   function patch(id: string, r: Partial<Result>) {
     const x = live.current;
     if (x.submittedAt || busy || loading) return;
-    update({ ...x, results: { ...x.results, [id]: { ...(x.results[id] || emptyResult), ...r, carried: undefined } } });
+    update({
+      ...x,
+      results: { ...x.results, [id]: { ...(x.results[id] || emptyResult), ...r, carried: undefined } },
+    });
     dirty.current = true;
     setSaving(true);
     clearTimeout(timer.current);
@@ -376,7 +379,14 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
   async function startRun(keepPassed = false) {
     setBusy(true);
     try {
-      const fresh: Project = { ...p, id: uid(), revision: 0, results: keepPassed ? passedResults(p) : {}, submittedAt: '', tester: '' };
+      const fresh: Project = {
+        ...p,
+        id: uid(),
+        revision: 0,
+        results: keepPassed ? passedResults(p) : {},
+        submittedAt: '',
+        tester: '',
+      };
       delete fresh.archivedAt;
       delete fresh.submittedBy;
       const saved = { ...fresh, ...(await persist(fresh, false, p.id)) };
@@ -407,7 +417,7 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
   function select(id: string) {
     setActive(id);
     const card = document.querySelector('.detail');
-    if (card && card.getBoundingClientRect().top < 64)
+    if (card && card.getBoundingClientRect().top < 0)
       card.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   function openSubmit() {
@@ -456,40 +466,45 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
       <div className="app" dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'}>
         <Shell
           page={dev ? 'developer' : 'qa'}
-          wide={!dev && !selected}
           title={
             dev
-              ? draft?.revision
-                ? t('Edit project', 'تعديل المشروع')
-                : t('New project', 'مشروع جديد')
+              ? draft?.name.trim() || t('New project', 'مشروع جديد')
               : selected
                 ? t('Test execution', 'تنفيذ الاختبارات')
                 : t('Choose a project', 'اختر مشروعًا')
           }
+          badge={
+            dev && draft
+              ? (draft.revision ? t('Sent to QA', 'أُرسل للجودة') : t('Draft', 'مسودة')) +
+                ' · ' +
+                t(
+                  countCases(draft) + (countCases(draft) === 1 ? ' use case' : ' use cases'),
+                  'حالات الاستخدام: ' + countCases(draft),
+                )
+              : undefined
+          }
+          subtitle={
+            dev
+              ? t(
+                  'Author use cases and test scenarios, then publish them to QA.',
+                  'اكتب حالات الاستخدام وسيناريوهات الاختبار ثم انشرها لفريق الجودة.',
+                )
+              : selected
+                ? undefined
+                : t(
+                    'Select a published test suite to execute scenarios or review submitted reports.',
+                    'اختر مجموعة اختبارات منشورة لتنفيذ السيناريوهات أو مراجعة التقارير المُرسلة.',
+                  )
+          }
           switchLanguage={switchLanguage}
           help={() => show('help')}
           navigate={navigate}
-          drawerKey={active}
-          sidebar={
-            dev
-              ? draft && <Outline p={draft} />
-              : selected && (
-                  <CaseList
-                    key={p.id}
-                    p={p}
-                    active={active}
-                    select={(id) => {
-                      if (!uploading) select(id);
-                    }}
-                  />
-                )
-          }
           lead={
             !dev &&
             selected && (
               <>
                 <button
-                  className="btn"
+                  className="btn compact"
                   disabled={uploading || busy}
                   onClick={() => void switchProject()}
                 >
@@ -564,6 +579,7 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
           {dev ? (
             draft && (
               <Developer
+                key={draft.id}
                 p={draft}
                 notice={notice}
                 update={(v) => {
@@ -592,7 +608,10 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                     archivedAt === null
                       ? t('Project deleted', 'حُذف المشروع')
                       : archivedAt
-                        ? t('Project archived. Testers no longer see it.', 'أُرشف المشروع، ولم يعد ظاهرًا للمختبِرين.')
+                        ? t(
+                            'Project archived. Testers no longer see it.',
+                            'أُرشف المشروع، ولم يعد ظاهرًا للمختبِرين.',
+                          )
                         : t('Project restored', 'استُعيد المشروع'),
                   );
                 }}
@@ -679,7 +698,10 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                               <bdi>
                                 {k.submittedAt
                                   ? when(k.submittedAt)
-                                  : t(k.done + ' of ' + k.count + ' tested', 'تم اختبار ' + k.done + ' من ' + k.count)}
+                                  : t(
+                                      k.done + ' of ' + k.count + ' tested',
+                                      'تم اختبار ' + k.done + ' من ' + k.count,
+                                    )}
                               </bdi>
                             </small>
                           </div>

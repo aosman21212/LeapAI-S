@@ -5,8 +5,7 @@ import {
   ChevronLeft,
   Search,
   SlidersHorizontal,
-  Folder,
-  FolderOpen,
+  ListChecks,
   Check,
   CloudUpload,
   FileText,
@@ -17,7 +16,7 @@ import {
   CheckCheck,
   LoaderCircle,
 } from 'lucide-react';
-import { Language, KindIcon, useText, statusText, StatusIcon, Tallies } from './shared';
+import { Language, useText, statusText, StatusIcon, Tallies } from './shared';
 import {
   scenarios,
   emptyResult,
@@ -100,7 +99,7 @@ function Progress({ p, active, select, uploading }: ListProps & { uploading: boo
 }
 
 type ListProps = { p: Project; active: string; select: (id: string) => void };
-export function CaseList({ p, active, select }: ListProps) {
+function CaseList({ p, active, select }: ListProps) {
   const t = useText(),
     ar = useContext(Language),
     all = scenarios(p),
@@ -110,7 +109,8 @@ export function CaseList({ p, active, select }: ListProps) {
   );
   const [q, query] = useState(''),
     [filter, setFilter] = useState<Status | 'all'>('all'),
-    [filters, showFilters] = useState(false);
+    [filters, showFilters] = useState(false),
+    [shown, show] = useState(false);
   const search = q.toLowerCase().trim();
   const groups = p.cases
     .map((c) => ({
@@ -126,25 +126,28 @@ export function CaseList({ p, active, select }: ListProps) {
     .filter((c) => c.scenarios.length);
   useEffect(() => {
     setOpen((o) => new Set([...o, current.group.id]));
+    show(false);
   }, [current.group.id, active]);
   return (
-    <div className="cases">
+    <aside className={'card cases' + (shown ? ' shown' : '')}>
+      {/* Small screens only. The list opens over the space above the scenario. */}
+      <button className="cases-toggle" aria-expanded={shown} onClick={() => show(!shown)}>
+        <ListChecks size={18} />
+        <span className="grow">{t('Scenario list', 'قائمة السيناريوهات')}</span>
+        <ChevronDown size={18} className={shown ? 'open' : ''} />
+      </button>
       <div className="case-search">
-        <p className="project-name">
-          <KindIcon type={p.type} size={16} />
-          <bdi>{p.name}</bdi>
-        </p>
         <h2>
-          {t('Use cases', 'حالات الاستخدام')}
-          <span className="counter">{p.cases.length}</span>
+          <bdi>{p.name}</bdi>
         </h2>
+        <small>{t('Use cases · ' + p.cases.length, 'حالات الاستخدام · ' + p.cases.length)}</small>
         <div className="flex search-bar">
           <label className="searchbox">
             <Search size={16} />
             <input
               value={q}
               onChange={(e) => query(e.target.value)}
-              placeholder={t('Search', 'بحث')}
+              placeholder={t('Search scenarios…', 'البحث في السيناريوهات…')}
               aria-label={t('Search scenarios', 'البحث في السيناريوهات')}
             />
             {q && (
@@ -217,11 +220,10 @@ export function CaseList({ p, active, select }: ListProps) {
                 setOpen(next);
               }}
             >
-              {showing ? <FolderOpen size={16} /> : <Folder size={16} />}
               <span className="grow">
                 <bdi>{g.title}</bdi>
               </span>
-              <small dir="ltr">
+              <small className="mono" dir="ltr">
                 {n}/{c.scenarios.length}
               </small>
               <ChevronDown size={16} className={showing ? 'open' : ''} />
@@ -265,7 +267,7 @@ export function CaseList({ p, active, select }: ListProps) {
           </button>
         </div>
       )}
-    </div>
+    </aside>
   );
 }
 
@@ -341,218 +343,227 @@ export function TestDesk(props: TestProps) {
   return (
     <>
       <Progress p={p} active={active} select={select} uploading={uploading} />
-      <section className="card detail">
-        <div className="detail-title">
-          <div className="flex between">
-            <div className="flex badges">
-              <span className="scid" dir="ltr">
-                {formattedId(i)}
-              </span>
-              <span className={'status ' + r.status}>
-                <StatusIcon status={r.status} size={16} />
-                {statusText(ar)[r.status]}
-              </span>
-              {r.carried && <small>{t('Kept from the previous test run', 'من الجولة السابقة')}</small>}
+      <div className="split">
+        <CaseList
+          p={p}
+          active={active}
+          select={(id) => {
+            if (!uploading) select(id);
+          }}
+        />
+        <section className="card detail">
+          <div className="detail-title">
+            <div className="flex between">
+              <div className="flex badges">
+                <span className="scid" dir="ltr">
+                  {formattedId(i)}
+                </span>
+                <span className={'status ' + r.status}>
+                  <StatusIcon status={r.status} size={16} />
+                  {statusText(ar)[r.status]}
+                </span>
+                {r.carried && <small>{t('Kept from the previous test run', 'من الجولة السابقة')}</small>}
+              </div>
+              <div className="flex pager">
+                <span>{t(i + 1 + ' of ' + all.length, i + 1 + ' من ' + all.length)}</span>
+                <button
+                  className="btn icon"
+                  onClick={() => select(all[i - 1].id)}
+                  disabled={i === 0 || uploading}
+                  aria-label={t('Previous scenario', 'السيناريو السابق')}
+                >
+                  <ChevronLeft className="flip" size={18} />
+                </button>
+                <button
+                  className="btn icon"
+                  onClick={() => select(all[i + 1].id)}
+                  disabled={i === all.length - 1 || uploading}
+                  aria-label={t('Next scenario', 'السيناريو التالي')}
+                >
+                  <ChevronRight className="flip" size={18} />
+                </button>
+              </div>
             </div>
-            <div className="flex pager">
-              <span>{t(i + 1 + ' of ' + all.length, i + 1 + ' من ' + all.length)}</span>
-              <button
-                className="btn icon"
-                onClick={() => select(all[i - 1].id)}
-                disabled={i === 0 || uploading}
-                aria-label={t('Previous scenario', 'السيناريو السابق')}
-              >
-                <ChevronLeft className="flip" size={18} />
-              </button>
-              <button
-                className="btn icon"
-                onClick={() => select(all[i + 1].id)}
-                disabled={i === all.length - 1 || uploading}
-                aria-label={t('Next scenario', 'السيناريو التالي')}
-              >
-                <ChevronRight className="flip" size={18} />
-              </button>
-            </div>
+            <h2 dir="auto">{s.title}</h2>
           </div>
-          <h2 dir="auto">{s.title}</h2>
-        </div>
-        <div className="instruction">
-          {steps.length > 0 && (
-            <>
-              <h3>{t('Test steps', 'خطوات الاختبار')}</h3>
-              <ol>
-                {steps.map((step, j) => (
-                  <li key={j}>
-                    <span>{j + 1}</span>
-                    <bdi>{step}</bdi>
-                  </li>
-                ))}
-              </ol>
-            </>
-          )}
-          <div className="expected">
-            <CircleDot size={18} />
-            <div>
-              <h3>{t('Expected result', 'النتيجة المتوقعة')}</h3>
+          <div className="instruction">
+            {steps.length > 0 && (
+              <>
+                <h3>{t('Test steps', 'خطوات الاختبار')}</h3>
+                <ol>
+                  {steps.map((step, j) => (
+                    <li key={j}>
+                      <span>{j + 1}</span>
+                      <bdi>{step}</bdi>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+            <div className="expected">
+              <h3>
+                <CircleDot size={18} />
+                {t('Expected result', 'النتيجة المتوقعة')}
+              </h3>
               <p dir="auto" className="lines">
                 {s.expected}
               </p>
             </div>
           </div>
-        </div>
-        {(!locked || r.note || r.files.length > 0) && (
-          <div className="record">
-            {!locked && (
-              <>
-                <div className="flex between">
-                  <h3>{t('Test result', 'نتيجة الاختبار')}</h3>
-                  {r.status !== 'untested' && (
-                    <button className="link reset" onClick={() => change({ status: 'untested' })}>
-                      <RotateCcw size={16} />
-                      {t('Reset status', 'إعادة تعيين الحالة')}
-                    </button>
-                  )}
-                </div>
-                <div className="results">
-                  {statuses.slice(0, 3).map((k) => (
-                    <button
-                      key={k}
-                      aria-pressed={r.status === k}
-                      className={'btn choice ' + k}
-                      onClick={() => change({ status: k })}
-                    >
-                      <StatusIcon status={k} size={18} />
-                      {statusText(ar)[k]}
-                    </button>
-                  ))}
-                </div>
-                {needsEvidence(r) && (
-                  <div className="required-note">
-                    {t(
-                      'Add a note or attach evidence for this result.',
-                      'أضف ملاحظة أو أرفق دليلًا لهذه النتيجة.',
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-            <div className="proof">
-              <div>
-                <h3>
-                  <label htmlFor="note">{note}</label>
-                </h3>
-                {locked ? (
-                  <p dir="auto" className="lines">
-                    {r.note || t('No notes', 'لا توجد ملاحظات')}
-                  </p>
-                ) : (
-                  <textarea
-                    id="note"
-                    maxLength={8000}
-                    rows={3}
-                    value={r.note}
-                    onChange={(e) => change({ note: e.target.value })}
-                    placeholder={t('Describe what happened…', 'اكتب ما حدث أثناء الاختبار…')}
-                    dir="auto"
-                  />
-                )}
-              </div>
-              <div>
-                <h3>{t('Evidence', 'أدلة الاختبار')}</h3>
-                {!locked && (
-                  <>
-                    <input
-                      aria-label={t('Upload evidence', 'رفع دليل')}
-                      hidden
-                      type="file"
-                      ref={fileInput}
-                      multiple
-                      accept={mimetypes.join(',')}
-                      onChange={(e) => void attach(e.target.files)}
-                    />
-                    <button
-                      className={'drop ' + (drag ? 'over' : '')}
-                      disabled={uploading}
-                      onClick={() => fileInput.current?.click()}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        dragging(true);
-                      }}
-                      onDragLeave={() => dragging(false)}
-                      onDrop={drop}
-                    >
-                      {uploading ? <LoaderCircle className="spin" size={21} /> : <CloudUpload size={22} />}
-                      <span>
-                        {uploading ? (
-                          t('Uploading…', 'جارٍ الرفع…')
-                        ) : (
-                          <>
-                            <b>{t('Upload files', 'ارفع الملفات')}</b>
-                            {t(' or drag and drop', ' أو اسحبها وأفلتها هنا')}
-                          </>
-                        )}
-                      </span>
-                      <small>
-                        {t(
-                          'Images, PDF, video or TXT · 10 MB each',
-                          'صور، PDF، فيديو أو TXT · 10 ميجابايت للملف',
-                        )}
-                      </small>
-                    </button>
-                  </>
-                )}
-                {locked && !r.files.length && <p>{t('No attachments', 'لا توجد مرفقات')}</p>}
-                {r.files.map((f) => (
-                  <div className="attachment" key={f.id}>
-                    {f.type.startsWith('image/') ? <img src={f.url} alt="" /> : <FileText size={18} />}
-                    <a href={f.url} download={f.name}>
-                      {f.name}
-                    </a>
-                    {!locked && (
-                      <button
-                        className="quiet icon"
-                        disabled={uploading}
-                        onClick={() => change({ files: r.files.filter((x) => x.id !== f.id) })}
-                        aria-label={t('Remove attachment', 'حذف المرفق')}
-                      >
-                        <X size={16} />
+          {(!locked || r.note || r.files.length > 0) && (
+            <div className="record">
+              {!locked && (
+                <>
+                  <div className="flex between">
+                    <h3>{t('Test result', 'نتيجة الاختبار')}</h3>
+                    {r.status !== 'untested' && (
+                      <button className="link reset" onClick={() => change({ status: 'untested' })}>
+                        <RotateCcw size={16} />
+                        {t('Reset status', 'إعادة تعيين الحالة')}
                       </button>
                     )}
                   </div>
-                ))}
-                {err && (
-                  <div className="required-note" role="alert">
-                    {err}
+                  <div className="results">
+                    {statuses.slice(0, 3).map((k) => (
+                      <button
+                        key={k}
+                        aria-pressed={r.status === k}
+                        className={'btn choice ' + k}
+                        onClick={() => change({ status: k })}
+                      >
+                        <StatusIcon status={k} size={18} />
+                        {statusText(ar)[k]}
+                      </button>
+                    ))}
                   </div>
-                )}
+                  {needsEvidence(r) && (
+                    <div className="required-note">
+                      {t(
+                        'Add a note or attach evidence for this result.',
+                        'أضف ملاحظة أو أرفق دليلًا لهذه النتيجة.',
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+              <div className="proof">
+                <div>
+                  <h3>
+                    <label htmlFor="note">{note}</label>
+                  </h3>
+                  {locked ? (
+                    <p dir="auto" className="lines">
+                      {r.note || t('No notes', 'لا توجد ملاحظات')}
+                    </p>
+                  ) : (
+                    <textarea
+                      id="note"
+                      maxLength={8000}
+                      rows={3}
+                      value={r.note}
+                      onChange={(e) => change({ note: e.target.value })}
+                      placeholder={t('Describe what happened…', 'اكتب ما حدث أثناء الاختبار…')}
+                      dir="auto"
+                    />
+                  )}
+                </div>
+                <div>
+                  <h3>{t('Evidence', 'أدلة الاختبار')}</h3>
+                  {!locked && (
+                    <>
+                      <input
+                        aria-label={t('Upload evidence', 'رفع دليل')}
+                        hidden
+                        type="file"
+                        ref={fileInput}
+                        multiple
+                        accept={mimetypes.join(',')}
+                        onChange={(e) => void attach(e.target.files)}
+                      />
+                      <button
+                        className={'drop ' + (drag ? 'over' : '')}
+                        disabled={uploading}
+                        onClick={() => fileInput.current?.click()}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          dragging(true);
+                        }}
+                        onDragLeave={() => dragging(false)}
+                        onDrop={drop}
+                      >
+                        {uploading ? <LoaderCircle className="spin" size={21} /> : <CloudUpload size={22} />}
+                        <span>
+                          {uploading ? (
+                            t('Uploading…', 'جارٍ الرفع…')
+                          ) : (
+                            <>
+                              <b>{t('Upload files', 'ارفع الملفات')}</b>
+                              {t(' or drag and drop', ' أو اسحبها وأفلتها هنا')}
+                            </>
+                          )}
+                        </span>
+                        <small>
+                          {t(
+                            'Images, PDF, video or TXT · 10 MB each',
+                            'صور، PDF، فيديو أو TXT · 10 ميجابايت للملف',
+                          )}
+                        </small>
+                      </button>
+                    </>
+                  )}
+                  {locked && !r.files.length && <p>{t('No attachments', 'لا توجد مرفقات')}</p>}
+                  {r.files.map((f) => (
+                    <div className="attachment" key={f.id}>
+                      {f.type.startsWith('image/') ? <img src={f.url} alt="" /> : <FileText size={18} />}
+                      <a href={f.url} download={f.name}>
+                        {f.name}
+                      </a>
+                      {!locked && (
+                        <button
+                          className="quiet icon"
+                          disabled={uploading}
+                          onClick={() => change({ files: r.files.filter((x) => x.id !== f.id) })}
+                          aria-label={t('Remove attachment', 'حذف المرفق')}
+                        >
+                          <X size={16} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {err && (
+                    <div className="required-note" role="alert">
+                      {err}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        )}
-        {!locked && (
-          <div className="detail-foot flex between">
-            <small className="flex" aria-live="polite">
-              {saving ? <LoaderCircle className="spin" size={16} /> : !failed && <CheckCheck size={16} />}
-              {failed
-                ? t('Changes not saved', 'لم تُحفظ التغييرات')
-                : saving
-                  ? t('Saving…', 'جارٍ الحفظ…')
-                  : p.revision
-                    ? t('All changes saved', 'حُفظت التغييرات')
-                    : t('Changes save automatically', 'تُحفظ التغييرات تلقائيًا')}
-            </small>
-            <button
-              className="btn"
-              disabled={uploading}
-              onClick={() => (i < all.length - 1 ? select(all[i + 1].id) : submit())}
-            >
-              {i < all.length - 1
-                ? t('Next scenario', 'السيناريو التالي')
-                : t('Submit results', 'إرسال النتائج')}
-            </button>
-          </div>
-        )}
-      </section>
+          )}
+          {!locked && (
+            <div className="detail-foot flex between">
+              <small className="flex" aria-live="polite">
+                {saving ? <LoaderCircle className="spin" size={16} /> : !failed && <CheckCheck size={16} />}
+                {failed
+                  ? t('Changes not saved', 'لم تُحفظ التغييرات')
+                  : saving
+                    ? t('Saving…', 'جارٍ الحفظ…')
+                    : p.revision
+                      ? t('All changes saved', 'حُفظت التغييرات')
+                      : t('Changes save automatically', 'تُحفظ التغييرات تلقائيًا')}
+              </small>
+              <button
+                className="btn"
+                disabled={uploading}
+                onClick={() => (i < all.length - 1 ? select(all[i + 1].id) : submit())}
+              >
+                {i < all.length - 1
+                  ? t('Next scenario', 'السيناريو التالي')
+                  : t('Submit results', 'إرسال النتائج')}
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
     </>
   );
 }

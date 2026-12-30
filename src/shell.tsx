@@ -77,10 +77,11 @@ export function applyTheme(dark = preference('theme') === 'dark') {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
 }
 
+// The logo with white lines, because it always sits on the brand blue.
 export function Brand() {
   return (
     <a className="brand" href="/">
-      <img src="/leapai.webp" alt="LeapAI" width="101" height="48" />
+      <img src="/leapai-light.webp" alt="LeapAI" width="241" height="114" />
     </a>
   );
 }
@@ -90,10 +91,10 @@ export function HeaderTools({ switchLanguage, help }: { switchLanguage: () => vo
   return (
     <div className="header-tools">
       <button className="language" onClick={switchLanguage} lang={ar ? 'en' : 'ar'}>
-        <Globe size={16} />
+        <Globe size={18} />
         <span>{ar ? 'English' : 'العربية'}</span>
       </button>
-      <button className="btn icon" onClick={help} aria-label={t('Help', 'المساعدة')}>
+      <button className="icon" onClick={help} aria-label={t('Help', 'المساعدة')}>
         <CircleHelp size={18} />
       </button>
     </div>
@@ -123,7 +124,10 @@ function AccountMenu() {
         <span className="avatar" aria-hidden>
           {Array.from(label)[0].toUpperCase()}
         </span>
-        <bdi className="grow">{label}</bdi>
+        <span className="grow">
+          <bdi>{label}</bdi>
+          {account && <small>{roleText(t)[account.role]}</small>}
+        </span>
       </button>
       {open && (
         <>
@@ -198,24 +202,21 @@ type Page = 'developer' | 'qa' | 'users' | 'dashboard';
 type ShellProps = {
   page: Page;
   title: string;
+  badge?: string;
+  subtitle?: string;
+  // Buttons beside the title. Actions go on the other side.
   lead?: ReactNode;
   actions?: ReactNode;
-  sidebar?: ReactNode;
-  // Changing this value closes the mobile drawer, for example after picking a scenario.
-  drawerKey?: string;
-  // Lists and tables use more width than forms and test steps.
-  wide?: boolean;
   switchLanguage: () => void;
   help: () => void;
   navigate?: (e: MouseEvent, href: string) => void;
   children: ReactNode;
 };
 export function Shell(props: ShellProps) {
-  const { page, title, lead, actions, sidebar, drawerKey, wide, navigate, children } = props;
+  const { page, title, badge, subtitle, lead, actions, navigate, children } = props;
   const account = useContext(CurrentAccount),
     t = useText();
   const [drawer, setDrawer] = useState(false);
-  useEffect(() => setDrawer(false), [drawerKey]);
   const link = (target: Page, content: ReactNode, className?: string) => (
     <a
       href={'/' + target}
@@ -239,7 +240,7 @@ export function Shell(props: ShellProps) {
         <div className="sidebar-top">
           <Brand />
           <button
-            className="icon quiet drawer-close"
+            className="icon drawer-close"
             aria-label={t('Close menu', 'إغلاق القائمة')}
             onClick={() => setDrawer(false)}
           >
@@ -250,7 +251,7 @@ export function Shell(props: ShellProps) {
           {link(
             'dashboard',
             <>
-              <LayoutDashboard size={18} />
+              <LayoutDashboard size={20} />
               <span className="grow">{t('Dashboard', 'لوحة النتائج')}</span>
             </>,
             'side-link',
@@ -259,7 +260,7 @@ export function Shell(props: ShellProps) {
             link(
               'developer',
               <>
-                <CodeXml size={18} />
+                <CodeXml size={20} />
                 <span className="grow">{t('Developer', 'المطوّر')}</span>
               </>,
               'side-link',
@@ -267,7 +268,7 @@ export function Shell(props: ShellProps) {
           {link(
             'qa',
             <>
-              <FlaskConical size={18} />
+              <FlaskConical size={20} />
               <span className="grow">{t('QA Tester', 'مختبِر الجودة')}</span>
             </>,
             'side-link',
@@ -276,7 +277,7 @@ export function Shell(props: ShellProps) {
             link(
               'users',
               <>
-                <Users size={18} />
+                <Users size={20} />
                 <span className="grow">{t('Users', 'المستخدمون')}</span>
                 {!!account.requests && (
                   <span className="counter alert" title={t('Developer requests', 'طلبات المطوّرين')}>
@@ -287,26 +288,39 @@ export function Shell(props: ShellProps) {
               'side-link',
             )}
         </nav>
-        <div className="sidebar-body">{sidebar}</div>
         <div className="sidebar-foot">
+          <HeaderTools {...props} />
           <AccountMenu />
         </div>
       </aside>
       <div className="workspace">
-        <header className="topbar">
+        <div className="mobile-bar">
           <button
-            className="btn icon drawer-open"
+            className="icon"
             aria-label={t('Open menu', 'فتح القائمة')}
+            aria-expanded={drawer}
             onClick={() => setDrawer(true)}
           >
-            <Menu size={18} />
+            <Menu size={20} />
           </button>
-          <h1>{title}</h1>
-          <div className="lead">{lead}</div>
-          {actions && <div className="actions">{actions}</div>}
-          <HeaderTools {...props} />
-        </header>
-        <main className={wide ? 'wide' : undefined}>{children}</main>
+          <Brand />
+        </div>
+        <main>
+          <header className="page-head">
+            <div className="page-title">
+              <div className="page-line">
+                <h1>
+                  <bdi>{title}</bdi>
+                </h1>
+                {badge && <span className="pill tint">{badge}</span>}
+                {lead}
+              </div>
+              {subtitle && <p>{subtitle}</p>}
+            </div>
+            {actions && <div className="actions">{actions}</div>}
+          </header>
+          {children}
+        </main>
       </div>
     </div>
   );

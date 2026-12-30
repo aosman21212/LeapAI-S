@@ -47,7 +47,7 @@ export function kindText(ar: boolean) {
 export function ProjectState({ p }: { p: Summary }) {
   const t = useText();
   return (
-    <span className={'picker-state ' + (p.submittedAt ? 'submitted' : p.done ? 'started' : '')}>
+    <span className={'pill ' + (p.submittedAt ? 'submitted' : p.done ? 'started' : '')}>
       {p.submittedAt
         ? t('Submitted', 'مُرسل')
         : p.done
@@ -97,7 +97,7 @@ type Counts = Record<Status, number>;
 export function ResultTrack({ counts, large = false }: { counts: Counts; large?: boolean }) {
   const labels = statusText(useContext(Language)),
     total = statuses.reduce((sum, s) => sum + counts[s], 0),
-    share = total > (large ? 120 : 40);
+    share = total > (large ? 100 : 40);
   return (
     <div
       className={'track' + (large ? ' large' : '') + (share ? ' share' : total > 48 ? ' many' : '')}
@@ -142,6 +142,13 @@ export function KindIcon({ type, size = 20 }: { type: Kind; size?: number }) {
     );
   const Icon = { website: Globe, mobile: Smartphone, api: Braces, other: Layers3 }[type];
   return <Icon size={size} className="blue" />;
+}
+export function KindTile({ type }: { type: Kind }) {
+  return (
+    <span className={'tile ' + type}>
+      <KindIcon type={type} />
+    </span>
+  );
 }
 export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null),

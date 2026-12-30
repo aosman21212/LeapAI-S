@@ -166,9 +166,10 @@ test('Laptop mode serves both workspaces and all bundled assets offline', async 
     ['/app.css', 'text/css'],
     ['/mark.png', 'image/png'],
     ['/leapai.webp', 'image/webp'],
-    ['/wix-madefor-display.woff2', 'font/woff2'],
+    ['/leapai-light.webp', 'image/webp'],
+    ['/red-hat-display.woff2', 'font/woff2'],
     ['/instrument-sans.woff2', 'font/woff2'],
-    ['/red-hat-mono.woff2', 'font/woff2'],
+    ['/source-code-pro.woff2', 'font/woff2'],
     ['/noto-arabic.woff2', 'font/woff2'],
   ]) {
     const res = await get(path);

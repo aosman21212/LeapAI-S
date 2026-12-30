@@ -12,7 +12,17 @@ import {
 } from 'lucide-react';
 import { countOf, type Summary } from './model';
 import { sampleId } from './sample';
-import { dateLocale, KindIcon, Language, kindText, Modal, ProjectState, ResultTrack, useText } from './shared';
+import {
+  dateLocale,
+  KindIcon,
+  KindTile,
+  Language,
+  kindText,
+  Modal,
+  ProjectState,
+  ResultTrack,
+  useText,
+} from './shared';
 import { call, CurrentAccount, Failure } from './shell';
 
 export const projectUrl = (id: string) => '/qa?project=' + encodeURIComponent(id);
@@ -148,19 +158,19 @@ export function ProjectPicker({ projects, unavailable, changed }: Props) {
           )}
         </div>
       ) : (
-        <div className="card">
-          <div className="picker-tools flex between">
-            <div className="picker-search">
+        <>
+          <div className="toolbar">
+            <div className="searchbox">
               <Search size={18} />
               <input
                 type="search"
                 aria-label={searchLabel}
-                placeholder={t('Search', 'بحث')}
+                placeholder={t('Search projects…', 'البحث في المشاريع…')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <div className="picker-filters" role="group" aria-label={t('Project status', 'حالة المشروع')}>
+            <div className="segments" role="group" aria-label={t('Project status', 'حالة المشروع')}>
               {(['all', 'open', 'submitted', 'archived'] as const)
                 .filter((key) => canPublish || key !== 'archived')
                 .map((key) => (
@@ -170,25 +180,33 @@ export function ProjectPicker({ projects, unavailable, changed }: Props) {
                 ))}
             </div>
           </div>
-          {visible.map((p) => (
-            <div className="picker-item" key={p.id}>
-              {/* An archived project without submitted results is read-only, so there is nothing to open. */}
-              <a className="picker-row" href={p.archivedAt && !p.submittedAt ? undefined : projectUrl(p.id)}>
-                <span className="picker-icon">
-                  <KindIcon type={p.type} size={23} />
-                </span>
-                <div className="picker-name">
-                  <div className="flex wrap">
-                    <strong>
-                      <bdi>{p.name}</bdi>
-                    </strong>
-                    {p.id === sampleId && <span className="counter demo-badge">{t('Sample', 'تجريبي')}</span>}
+          <div className="project-grid">
+            {visible.map((p) => {
+              // An archived project without submitted results is read-only, so there is nothing to open.
+              const closed = !!p.archivedAt && !p.submittedAt;
+              return (
+                <article className={'card project' + (closed ? '' : ' opens')} key={p.id}>
+                  <div className="flex between">
+                    <KindTile type={p.type} />
+                    <span className="flex">
+                      {p.id === sampleId && <span className="pill">{t('Sample', 'تجريبي')}</span>}
+                      <ProjectState p={p} />
+                    </span>
                   </div>
-                  <small>
-                    <bdi>{types[p.type]}</bdi>
+                  <div className="project-text">
+                    <h2>
+                      {/* The link covers the whole card. */}
+                      <a href={closed ? undefined : projectUrl(p.id)}>
+                        <bdi>{p.name}</bdi>
+                      </a>
+                    </h2>
+                    <small>
+                      <bdi>{types[p.type]}</bdi>
+                      {' · '}
+                      {t(p.done + ' of ' + p.count + ' tested', 'تم اختبار ' + p.done + ' من ' + p.count)}
+                    </small>
                     {p.submittedAt && (
-                      <>
-                        {' · '}
+                      <small>
                         <bdi>{p.tester}</bdi>
                         {' · '}
                         <bdi>
@@ -197,14 +215,9 @@ export function ProjectPicker({ projects, unavailable, changed }: Props) {
                             timeStyle: 'short',
                           })}
                         </bdi>
-                      </>
+                      </small>
                     )}
-                  </small>
-                </div>
-                <div className="picker-progress">
-                  <small>
-                    {t(p.done + ' of ' + p.count + ' tested', 'تم اختبار ' + p.done + ' من ' + p.count)}
-                  </small>
+                  </div>
                   <ResultTrack
                     counts={{
                       passed: p.passed,
@@ -213,53 +226,51 @@ export function ProjectPicker({ projects, unavailable, changed }: Props) {
                       untested: countOf(p, 'untested'),
                     }}
                   />
-                </div>
-                <ProjectState p={p} />
-                <span className="picker-action flex" hidden={!!p.archivedAt && !p.submittedAt}>
-                  {p.submittedAt
-                    ? t('View results', 'عرض النتائج')
-                    : p.done
-                      ? t('Continue', 'متابعة')
-                      : t('Start testing', 'بدء الاختبار')}
-                  <ArrowRight size={16} className="flip" />
-                </span>
-              </a>
-              {canPublish && (
-                // Stays in place without buttons, so every row lines up.
-                <div className="picker-manage">
-                  {p.revision > 0 && (
-                    <>
-                      <button
-                        className="icon quiet"
-                        disabled={busy}
-                        title={p.archivedAt ? t('Restore', 'استعادة') : t('Archive', 'أرشفة')}
-                        aria-label={
-                          (p.archivedAt ? t('Restore', 'استعادة') : t('Archive', 'أرشفة')) + ' ' + p.name
-                        }
-                        onClick={() => void change(p, 'archive')}
-                      >
-                        {p.archivedAt ? <ArchiveRestore size={16} /> : <Archive size={16} />}
-                      </button>
-                      <button
-                        className="icon quiet danger"
-                        disabled={busy}
-                        title={t('Delete', 'حذف')}
-                        aria-label={t('Delete', 'حذف') + ' ' + p.name}
-                        onClick={() => {
-                          setProblem('');
-                          setDeleting(p);
-                        }}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
+                  <footer>
+                    {canPublish && p.revision > 0 && (
+                      <span className="flex project-manage">
+                        <button
+                          className="icon quiet"
+                          disabled={busy}
+                          title={p.archivedAt ? t('Restore', 'استعادة') : t('Archive', 'أرشفة')}
+                          aria-label={
+                            (p.archivedAt ? t('Restore', 'استعادة') : t('Archive', 'أرشفة')) + ' ' + p.name
+                          }
+                          onClick={() => void change(p, 'archive')}
+                        >
+                          {p.archivedAt ? <ArchiveRestore size={18} /> : <Archive size={18} />}
+                        </button>
+                        <button
+                          className="icon quiet danger"
+                          disabled={busy}
+                          title={t('Delete', 'حذف')}
+                          aria-label={t('Delete', 'حذف') + ' ' + p.name}
+                          onClick={() => {
+                            setProblem('');
+                            setDeleting(p);
+                          }}
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      </span>
+                    )}
+                    {!closed && (
+                      <span className="project-action">
+                        {p.submittedAt
+                          ? t('View results', 'عرض النتائج')
+                          : p.done
+                            ? t('Continue', 'متابعة')
+                            : t('Start testing', 'بدء الاختبار')}
+                        <ArrowRight size={18} className="flip" />
+                      </span>
+                    )}
+                  </footer>
+                </article>
+              );
+            })}
+          </div>
           {!visible.length && (
-            <div className="empty-start" role="status">
+            <div className="card empty-start" role="status">
               <SearchX size={28} />
               <p>{t('No matching projects', 'لا توجد مشاريع مطابقة')}</p>
               <button
@@ -273,7 +284,7 @@ export function ProjectPicker({ projects, unavailable, changed }: Props) {
               </button>
             </div>
           )}
-        </div>
+        </>
       )}
     </section>
   );

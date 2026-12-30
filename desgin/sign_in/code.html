@@ -1,0 +1,270 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — LeapAI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand-blue': '#255891',
+        'brand-amber': '#DD9529',
+        'passed': '#4EA878',
+        'passed-text': '#1B6E46',
+        'passed-container': '#E6F5EC',
+        'failed': '#BA1A1A',
+        'failed-container': '#FFDAD6',
+        'blocked': '#B86E01',
+        'blocked-text': '#965800',
+        'blocked-container': '#FFF0D6',
+        'untested': '#EDEDF7',
+        'untested-border': '#C2C6D1',
+        'light-primary': '#004077',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#255891',
+        'light-on-primary-container': '#FFFFFF',
+        'light-primary-tint': '#EBF1FF',
+        'light-on-primary-tint': '#00315D',
+        'light-secondary': '#845400',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFB145',
+        'light-on-secondary-container': '#462A00',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F9F9FE',
+        'light-on-background': '#1A1C20',
+        'light-surface': '#F9F9FE',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F3F9',
+        'light-surface-container': '#EDEDF3',
+        'light-surface-container-high': '#E7E8ED',
+        'light-surface-container-highest': '#E2E2E7',
+        'light-on-surface': '#1A1C20',
+        'light-on-surface-variant': '#424750',
+        'light-outline': '#727781',
+        'light-outline-variant': '#C2C6D1',
+        'dark-primary': '#A4C9FF',
+        'dark-on-primary': '#00315D',
+        'dark-primary-container': '#255891',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-primary-tint': '#1C2F5A',
+        'dark-on-primary-tint': '#D4E3FF',
+        'dark-secondary': '#FFB95B',
+        'dark-on-secondary': '#462A00',
+        'dark-secondary-container': '#C68213',
+        'dark-on-secondary-container': '#2A2A2A',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111317',
+        'dark-on-background': '#E2E2E7',
+        'dark-surface': '#111317',
+        'dark-surface-container-lowest': '#0C0E12',
+        'dark-surface-container-low': '#1A1C20',
+        'dark-surface-container': '#1E2024',
+        'dark-surface-container-high': '#282A2E',
+        'dark-surface-container-highest': '#333539',
+        'dark-on-surface': '#E2E2E7',
+        'dark-on-surface-variant': '#C2C6D1',
+        'dark-outline': '#8C919B',
+        'dark-outline-variant': '#424750',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Display"', 'sans-serif'],
+        'headline': ['"Red Hat Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-[1024px] grid grid-cols-1 lg:grid-cols-12" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Left Brand Showcase Panel -->
+    <section class="lg:col-span-5 bg-light-primary-container text-light-on-primary-container p-gutter-xl lg:p-page-margin flex flex-col justify-between gap-gutter-xl border-b-4 lg:border-b-0 lg:border-r-4 border-brand-amber">
+      <div class="flex items-center justify-between">
+        <svg width="132" height="36" viewBox="0 0 132 36" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="LeapAI">
+          <path d="M18 2L34 18L18 34L2 18L18 2Z" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"></path>
+          <path d="M18 6.5L29.5 18L18 29.5L6.5 18L18 6.5Z" stroke="#FFFFFF" stroke-width="1.6" stroke-opacity="0.85" stroke-linejoin="round"></path>
+          <path d="M18 11L25 18L18 25L11 18L18 11Z" fill="#DD9529"></path>
+          <circle cx="18" cy="4.25" r="1.25" fill="#FFFFFF"></circle>
+          <circle cx="31.75" cy="18" r="1.25" fill="#FFFFFF"></circle>
+          <circle cx="18" cy="31.75" r="1.25" fill="#FFFFFF"></circle>
+          <circle cx="4.25" cy="18" r="1.25" fill="#FFFFFF"></circle>
+          <text x="44" y="25" font-family="&#39;Red Hat Display&#39;, sans-serif" font-size="22" font-weight="700" letter-spacing="-0.3" fill="#FFFFFF">Leap</text>
+          <text x="95" y="25" font-family="&#39;Red Hat Display&#39;, sans-serif" font-size="22" font-weight="700" letter-spacing="-0.3" fill="#FFB95B">AI</text>
+        </svg>
+      </div>
+
+      <div class="flex flex-col gap-gutter-lg max-w-md">
+        <h1 data-design-text-token="display-lg" class="font-display text-display-lg-mobile lg:text-display-lg text-light-on-primary-container text-balance">
+          Publish test scenarios, run them, and lock clear QA reports.
+        </h1>
+        <p data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-primary-container opacity-90 text-pretty">
+          Built for developers, QA testers, and leads to track every scenario across Web, WhatsApp, and custom systems in English and Arabic.
+        </p>
+
+        <div class="flex flex-col gap-gutter-md pt-gutter-md border-t border-light-primary">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">check_circle</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-primary-container">Structured use cases with step-by-step expected results</span>
+          </div>
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">attach_file</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-primary-container">Inline tester notes and screenshot or video evidence</span>
+          </div>
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">translate</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-primary-container">Full English &amp; Arabic RTL support with light and dark modes</span>
+          </div>
+        </div>
+      </div>
+
+      <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-primary-container opacity-80">
+        LeapAI QA Orchestration Platform
+      </p>
+    </section>
+
+    <!-- Right Sign In Form -->
+    <main class="lg:col-span-7 flex flex-col justify-between p-gutter-xl lg:p-page-margin">
+      <div class="flex items-center justify-end gap-gutter-sm">
+        <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change cursor-pointer">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">language</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">العربية</span>
+        </button>
+        <button type="button" aria-label="Help" class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change cursor-pointer">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">help</span>
+        </button>
+      </div>
+
+      <div class="w-full max-w-md mx-auto my-auto py-gutter-xl">
+        <article class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-xl flex flex-col gap-gutter-lg">
+          <div>
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface">Sign in to LeapAI</h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant mt-gutter-xs">Enter your work credentials to continue to your workspace.</p>
+          </div>
+
+          <form class="flex flex-col gap-gutter-md" onsubmit="return false;">
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="signin-email" data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Work email</label>
+              <input id="signin-email" type="email" placeholder="name@company.com" class="w-full px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary focus:border-light-primary">
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <label for="signin-password" data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Password</label>
+                <a href="#reset-password" data-design-text-token="label-sm" class="font-label text-label-sm text-light-primary hover:underline">Forgot password?</a>
+              </div>
+              <div class="relative">
+                <input id="signin-password" type="password" placeholder="Enter your password" class="w-full px-gutter-md py-gutter-sm pr-10 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary focus:border-light-primary">
+                <button type="button" id="toggle-password" aria-label="Show password" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-light-on-surface-variant hover:text-light-on-surface cursor-pointer">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- COMPONENT: button-primary -->
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full mt-gutter-sm inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary-container text-light-on-primary-container hover:bg-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change cursor-pointer">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Sign in</span>
+            </button>
+          </form>
+
+          <div class="pt-gutter-md border-t border-light-outline-variant text-center">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">New to LeapAI? </span>
+            <a href="#create-account" data-design-text-token="label-lg" class="font-label text-label-lg text-light-primary hover:underline">Create an account</a>
+          </div>
+        </article>
+      </div>
+
+      <div class="text-center">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">Protected workspace · Role-based access for QA, Developer, and Superadmin</span>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const btn = document.getElementById('toggle-password');
+      const input = document.getElementById('signin-password');
+      if (btn && input) {
+        btn.addEventListener('click', () => {
+          const isPass = input.type === 'password';
+          input.type = isPass ? 'text' : 'password';
+          btn.setAttribute('aria-label', isPass ? 'Hide password' : 'Show password');
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

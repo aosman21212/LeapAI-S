@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { CodeXml, FlaskConical, LoaderCircle, Plus } from 'lucide-react';
+import { CircleCheck, CodeXml, FlaskConical, Languages, LoaderCircle, Paperclip, Plus } from 'lucide-react';
 import { Idle } from './idle';
 import { explain, PasswordField, useTask } from './password';
 import { dateLocale, Language, preference, useText } from './shared';
@@ -50,6 +50,53 @@ function GitHubIcon() {
   );
 }
 
+function Pitch() {
+  const t = useText();
+  return (
+    <section className="pitch">
+      <Brand />
+      <div>
+        <p className="pitch-title">
+          {t(
+            'Publish test scenarios, run them, and lock clear QA reports.',
+            'انشر سيناريوهات الاختبار ونفّذها واعتمد تقارير جودة واضحة.',
+          )}
+        </p>
+        <p>
+          {t(
+            'Built for developers, QA testers, and leads to track every scenario across Web, WhatsApp, and custom systems in English and Arabic.',
+            'منصة للمطوّرين ومختبِري الجودة وقادة الفرق لمتابعة كل سيناريو على الويب وواتساب والأنظمة الخاصة، بالعربية والإنجليزية.',
+          )}
+        </p>
+        <ul>
+          <li>
+            <CircleCheck size={20} />
+            {t(
+              'Structured use cases with step-by-step expected results',
+              'حالات استخدام منظّمة بخطوات ونتائج متوقعة',
+            )}
+          </li>
+          <li>
+            <Paperclip size={20} />
+            {t(
+              'Inline tester notes and screenshot or video evidence',
+              'ملاحظات المختبِر مع أدلة بالصور أو الفيديو',
+            )}
+          </li>
+          <li>
+            <Languages size={20} />
+            {t(
+              'Full English & Arabic RTL support with light and dark modes',
+              'دعم كامل للعربية والإنجليزية بمظهر فاتح وداكن',
+            )}
+          </li>
+        </ul>
+      </div>
+      <small>{t('LeapAI QA Orchestration Platform', 'منصة LeapAI لإدارة اختبارات الجودة')}</small>
+    </section>
+  );
+}
+
 type Mode = 'signin' | 'signup' | 'reset';
 function Login({ done, reason }: { done: (account: Account) => void; reason: string }) {
   const t = useText();
@@ -84,7 +131,12 @@ function Login({ done, reason }: { done: (account: Account) => void; reason: str
   }
   const send = () =>
     run(async () => {
-      const res = await call<Account | { challenge: string }>('auth/' + mode, { email, password, name, developer });
+      const res = await call<Account | { challenge: string }>('auth/' + mode, {
+        email,
+        password,
+        name,
+        developer,
+      });
       // Without a challenge there is no code to enter, and the session is already open.
       if (!('challenge' in res)) return done(res);
       setChallenge(res.challenge);
@@ -106,8 +158,8 @@ function Login({ done, reason }: { done: (account: Account) => void; reason: str
   };
   const subtitles = {
     signin: t(
-      'Publish test scenarios, run them and record the results',
-      'انشر سيناريوهات الاختبار ونفّذها وسجّل نتائجها',
+      'Enter your work credentials to continue to your workspace.',
+      'أدخل بيانات العمل للمتابعة إلى مساحة عملك.',
     ),
     signup: t(
       'Run test scenarios and export the report with your team',
@@ -320,137 +372,151 @@ function Accounts({ settled }: { settled: () => void }) {
   ));
   return (
     <>
-      <p className="intro">
-        {t(
-          'Users test projects. Admins also publish them. Superadmins also manage accounts.',
-          'يختبر المستخدم المشاريع، وينشرها المشرف أيضًا، ويدير المشرف العام الحسابات كذلك.',
-        )}
-      </p>
       {error && (
         <div className="warning" role="alert">
           {explain(error, t)}
         </div>
       )}
-      <form
-        className="card user-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run(async () => {
-            const saved = await call<Account>('users', { email, name, role });
-            setList((prev) => [...(prev || []), saved].sort((a, b) => a.email.localeCompare(b.email)));
-            setEmail('');
-            setName('');
-            setRole('user');
-          });
-        }}
-      >
-        <label className="field">
-          {t('Work email', 'بريد العمل')}
-          <input
-            type="email"
-            dir="ltr"
-            required
-            maxLength={254}
-            placeholder="name@company.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          {t('Name', 'الاسم')}
-          <input dir="auto" maxLength={150} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="field">
-          {t('Role', 'الدور')}
-          <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            {options}
-          </select>
-        </label>
-        <button className="btn primary" type="submit" disabled={busy || !list}>
-          <Plus size={16} />
-          {t('Add user', 'إضافة مستخدم')}
-        </button>
-      </form>
-      {!list ? (
-        busy && (
-          <div className="loading">
-            <LoaderCircle className="spin" />
-          </div>
-        )
-      ) : (
-        <ul className="card user-list">
-          {[...list]
-            .sort((a, b) => Number(b.requested) - Number(a.requested))
-            .map((user) => {
-              const locked = user.fixed || user.email === me.email;
-              return (
-                <li key={user.email} className={user.disabled ? 'off' : undefined}>
-                  <span className="avatar" aria-hidden>
-                    {Array.from(user.name)[0]?.toUpperCase()}
-                  </span>
-                  <span className="grow">
-                    <strong>
-                      <bdi>{user.name}</bdi>
-                    </strong>
-                    {user.email === me.email && <span className="counter">{t('You', 'أنت')}</span>}
-                    <small>
-                      <bdi>{user.email}</bdi>
-                      {' · '}
-                      {user.disabled
-                        ? t('Disabled', 'معطّل')
-                        : user.lastLoginAt
-                          ? t('Last sign-in ', 'آخر دخول ') +
-                            new Date(user.lastLoginAt).toLocaleString(
-                              dateLocale(ar),
-                              { dateStyle: 'medium', timeStyle: 'short' },
-                            )
-                          : t('Never signed in', 'لم يسجّل الدخول بعد')}
-                    </small>
-                  </span>
-                  {user.requested && !user.disabled ? (
-                    <span className="request">
-                      <span className="status blocked">
-                        {t('Wants Developer access', 'يطلب صلاحية المطوّر')}
+      <div className="split">
+        <form
+          className="card user-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(async () => {
+              const saved = await call<Account>('users', { email, name, role });
+              setList((prev) => [...(prev || []), saved].sort((a, b) => a.email.localeCompare(b.email)));
+              setEmail('');
+              setName('');
+              setRole('user');
+            });
+          }}
+        >
+          <h2>{t('Add team member', 'إضافة عضو للفريق')}</h2>
+          <label className="field">
+            {t('Work email', 'بريد العمل')}
+            <input
+              type="email"
+              dir="ltr"
+              required
+              maxLength={254}
+              placeholder="name@company.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            {t('Name', 'الاسم')}
+            <input
+              dir="auto"
+              maxLength={150}
+              placeholder={t('Full name', 'الاسم الكامل')}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            {t('Role', 'الدور')}
+            <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+              {options}
+            </select>
+          </label>
+          <button className="btn primary wide" type="submit" disabled={busy || !list}>
+            <Plus size={18} />
+            {t('Add user', 'إضافة مستخدم')}
+          </button>
+        </form>
+        {!list ? (
+          busy && (
+            <div className="loading">
+              <LoaderCircle className="spin" />
+            </div>
+          )
+        ) : (
+          <section className="card" aria-labelledby="members">
+            <header className="card-head">
+              <h2 id="members">{t('Team members', 'أعضاء الفريق')}</h2>
+              <small>
+                {t(
+                  list.length + (list.length === 1 ? ' account' : ' accounts'),
+                  'عدد الحسابات: ' + list.length,
+                )}
+              </small>
+            </header>
+            <ul className="user-list">
+              {[...list]
+                .sort((a, b) => Number(b.requested) - Number(a.requested))
+                .map((user) => {
+                  const locked = user.fixed || user.email === me.email;
+                  return (
+                    <li key={user.email} className={user.disabled ? 'off' : undefined}>
+                      <span className="avatar" aria-hidden>
+                        {Array.from(user.name)[0]?.toUpperCase()}
                       </span>
-                      <button
-                        className="btn primary"
-                        disabled={busy}
-                        onClick={() => void change(user, { role: 'admin' })}
-                      >
-                        {t('Approve', 'موافقة')}
-                      </button>
-                      <button
-                        className="btn"
-                        disabled={busy}
-                        onClick={() => void change(user, { decline: true })}
-                      >
-                        {t('Decline', 'رفض')}
-                      </button>
-                    </span>
-                  ) : (
-                    <>
-                      <select
-                        aria-label={t('Role for ', 'دور ') + user.email}
-                        value={user.role}
-                        disabled={locked || busy}
-                        onChange={(e) => void change(user, { role: e.target.value as Role })}
-                      >
-                        {options}
-                      </select>
-                      <button
-                        className="btn"
-                        disabled={locked || busy}
-                        onClick={() => void change(user, { disabled: !user.disabled })}
-                      >
-                        {user.disabled ? t('Enable', 'تفعيل') : t('Disable', 'تعطيل')}
-                      </button>
-                    </>
-                  )}
-                </li>
-              );
-            })}
-        </ul>
-      )}
+                      <span className="grow">
+                        <strong>
+                          <bdi>{user.name}</bdi>
+                        </strong>
+                        {user.email === me.email && <span className="pill tint">{t('You', 'أنت')}</span>}
+                        <small>
+                          <bdi>{user.email}</bdi>
+                          {' · '}
+                          {user.disabled
+                            ? t('Disabled', 'معطّل')
+                            : user.lastLoginAt
+                              ? t('Last sign-in ', 'آخر دخول ') +
+                                new Date(user.lastLoginAt).toLocaleString(dateLocale(ar), {
+                                  dateStyle: 'medium',
+                                  timeStyle: 'short',
+                                })
+                              : t('Never signed in', 'لم يسجّل الدخول بعد')}
+                        </small>
+                      </span>
+                      {user.requested && !user.disabled ? (
+                        <span className="request">
+                          <span className="status blocked">
+                            {t('Wants Developer access', 'يطلب صلاحية المطوّر')}
+                          </span>
+                          <button
+                            className="btn primary"
+                            disabled={busy}
+                            onClick={() => void change(user, { role: 'admin' })}
+                          >
+                            {t('Approve', 'موافقة')}
+                          </button>
+                          <button
+                            className="btn"
+                            disabled={busy}
+                            onClick={() => void change(user, { decline: true })}
+                          >
+                            {t('Decline', 'رفض')}
+                          </button>
+                        </span>
+                      ) : (
+                        <>
+                          <select
+                            aria-label={t('Role for ', 'دور ') + user.email}
+                            value={user.role}
+                            disabled={locked || busy}
+                            onChange={(e) => void change(user, { role: e.target.value as Role })}
+                          >
+                            {options}
+                          </select>
+                          <button
+                            className="btn"
+                            disabled={locked || busy}
+                            onClick={() => void change(user, { disabled: !user.disabled })}
+                          >
+                            {user.disabled ? t('Enable', 'تفعيل') : t('Disable', 'تعطيل')}
+                          </button>
+                        </>
+                      )}
+                    </li>
+                  );
+                })}
+            </ul>
+          </section>
+        )}
+      </div>
     </>
   );
 }
@@ -515,16 +581,37 @@ export function Gate({ children }: { children: ReactNode }) {
       <CurrentAccount.Provider value={account}>
         <div className="app" dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'}>
           {managing ? (
-            <Shell page="users" wide title={t('Users', 'المستخدمون')} {...tools}>
+            <Shell
+              page="users"
+              title={t('Users & access', 'المستخدمون والصلاحيات')}
+              subtitle={t(
+                'Users test projects. Admins also publish them. Superadmins also manage accounts.',
+                'يختبر المستخدم المشاريع، وينشرها المشرف أيضًا، ويدير المشرف العام الحسابات كذلك.',
+              )}
+              {...tools}
+            >
               <Accounts
                 settled={() => setAccount((a) => a && { ...a, requests: Math.max(0, (a.requests || 0) - 1) })}
               />
             </Shell>
+          ) : !account && state === 'login' ? (
+            <div className="welcome">
+              <Pitch />
+              <main>
+                <HeaderTools {...tools} />
+                <Login done={setAccount} reason={reason} />
+                <small>
+                  {t(
+                    'Protected workspace · Role-based access for QA, Developer, and Superadmin',
+                    'مساحة عمل محمية · صلاحيات حسب الدور للمختبِر والمطوّر والمشرف العام',
+                  )}
+                </small>
+              </main>
+            </div>
           ) : (
             <div className="entry">
               <header>
-                {/* The sign-in card has the logo above it. */}
-                {(account || state !== 'login') && <Brand />}
+                <Brand />
                 <HeaderTools {...tools} />
               </header>
               <main>
@@ -544,11 +631,6 @@ export function Gate({ children }: { children: ReactNode }) {
                         )
                       : t('Ask a superadmin to change your role.', 'اطلب من المشرف العام تغيير دورك.')}
                   </Message>
-                ) : state === 'login' ? (
-                  <div className="auth">
-                    <Brand />
-                    <Login done={setAccount} reason={reason} />
-                  </div>
                 ) : state === 'offline' ? (
                   <Message
                     title={t('Could not reach the server', 'تعذّر الاتصال بالخادم')}
