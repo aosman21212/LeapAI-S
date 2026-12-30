@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@redis/client": "6.4.0",
-    "lucide-react": "1.96.0",
+    "lucide-react": "1.97.0",
     "mongodb": "7.10.1",
     "nodemailer": "11.4.1",
     "react": "19.3.1",

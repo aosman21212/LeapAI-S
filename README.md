@@ -45,7 +45,7 @@ The first start can take a few minutes. The app is ready when <http://127.0.0.1:
 
 ## Emails (optional)
 
-You can sign up, sign in and test projects without email. Only **Forgot password** codes and project notifications need it. Until you set it up, **Forgot password** codes do not arrive.
+You can sign up, sign in and test projects without email. Only **Forgot password** codes, sign-in codes and project notifications need it. Until you set it up, **Forgot password** codes do not arrive.
 
 To read the emails in a test inbox on your computer, change these lines in `.env`:
 
@@ -57,6 +57,8 @@ LEAP_QA_NOTIFICATIONS=on
 Then run `docker compose up -d` and open <http://localhost:8025>. The inbox stays empty until the app sends something.
 
 To send real emails instead, leave out `mail` and set `SMTP_URL` and `MAIL_FROM` to your mail server and sender address. The app needs both lines to start, even when you don't use email.
+
+To ask for an emailed code after the password at every sign-in, also set `LEAP_QA_SIGNIN_CODE=on`. Set up email first: if the code cannot arrive, nobody can sign in with a password.
 
 ## Everyday commands
 

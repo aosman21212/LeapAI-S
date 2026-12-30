@@ -40,8 +40,8 @@ const problems = [
     ar: 'قائمة نطاقات البريد غير صحيحة. اكتب النطاقات مفصولة بفواصل، أو اترك السطر فارغًا:',
   },
   {
-    match: /^LEAP_QA_(SIGNUP_CODE|NOTIFICATIONS) must be/,
-    lines: ['LEAP_QA_SIGNUP_CODE=off', 'LEAP_QA_NOTIFICATIONS=off'],
+    match: /^LEAP_QA_(SIGNUP_CODE|SIGNIN_CODE|NOTIFICATIONS) must be/,
+    lines: ['LEAP_QA_SIGNUP_CODE=off', 'LEAP_QA_SIGNIN_CODE=off', 'LEAP_QA_NOTIFICATIONS=off'],
     en: 'These settings accept only on or off:',
     ar: 'هذه الإعدادات تقبل on أو off فقط:',
   },

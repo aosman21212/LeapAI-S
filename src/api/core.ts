@@ -195,9 +195,9 @@ export async function handle(
       if (!old || definition(old) !== definition(p)) return error(403);
       if (!p.revision && (!old.submittedAt || old.archivedAt)) return error(403);
     }
-    for (const r of Object.values(p.results)) {
-      for (const f of r.files) if (!(await db.checkFile(f.id, f.size, f.type))) return error(424);
-    }
+    const files = Object.values(p.results).flatMap((r) => r.files);
+    const found = await Promise.all(files.map((f) => db.checkFile(f.id, f.size, f.type)));
+    if (found.includes(false)) return error(424);
     if (input?.submit === true) {
       if (!p.tester || incomplete(p).length) return error(422);
       p.submittedAt = new Date().toISOString();

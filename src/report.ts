@@ -91,14 +91,19 @@ async function printDocument(html: string) {
   }
 }
 
-function save(project: Project, content: string, type: string, extension: string) {
+export function download(name: string, content: string, type: string) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([content], { type: type + ';charset=utf-8' }));
-  link.download = safeName(`${project.name.slice(0, 65)} - QA - ${project.tester.slice(0, 50)}`) + extension;
+  link.download = name;
   document.body.appendChild(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+function save(project: Project, content: string, type: string, extension: string) {
+  const name = safeName(`${project.name.slice(0, 65)} - QA - ${project.tester.slice(0, 50)}`);
+  download(name + extension, content, type);
 }
 
 // Like the report, the spreadsheet never includes the test account.

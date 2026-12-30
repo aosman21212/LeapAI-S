@@ -19,9 +19,11 @@ Deploy the Node.js application and API together at the root of an internal HTTPS
 | `LEAP_QA_SUPERADMINS` | Email addresses of the first superadmins, separated by commas |
 | `LEAP_QA_EMAIL_DOMAINS` | Company email domains that can sign up. Exact match, no subdomains |
 | `LEAP_QA_SIGNUP_CODE` | Optional. Keep `on` (default). `off` skips the emailed code at sign-up, so anyone who can reach the site can claim an unregistered allowed address, including a superadmin's. The app starts with `off` only on a `localhost` origin |
+| `LEAP_QA_SIGNIN_CODE` | `off` by default. `on` asks for an emailed 6-digit code after the password at every sign-in. Email must work, or nobody can sign in with a password. Google and GitHub sign-in are not affected |
 | `LEAP_QA_SESSION_MINUTES` | Optional. Minutes without activity before a person is signed out, from 5 to 720. Default `15` |
 | `LEAP_QA_NOTIFICATIONS` | `on` by default. Emails every User when a new project is published, and its publisher when results are submitted. Each person can turn their own emails off. `off` disables them for everyone |
 | `SMTP_URL` | Secret mail server address, for example `smtps://USER:PASSWORD@smtp.example.test` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Use these instead of `SMTP_URL` if you prefer separate lines. Leave `SMTP_URL` empty. `SMTP_SECURE` is `false` for port 587 and `true` for port 465. Put the password in single quotes |
 | `MAIL_FROM` | Sender of the sign-in emails |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google sign-in. Callback: origin plus `/api/auth/google/callback` |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Optional GitHub sign-in. Callback: origin plus `/api/auth/github/callback` |

@@ -1,7 +1,10 @@
 import driver from './redis-driver.cjs';
 
-export const codeAttempts = 5;
-const codesPerHour = 5;
+const codeAttempts = 5;
+// Anyone can ask for a sign-up or reset code, but a sign-in code needs the password first.
+// Separate limits, so nobody can block another person's sign-in by asking for reset codes.
+const codeLane = ({ email, purpose }) =>
+  purpose === 'signin' ? { slot: 'signin ' + email, most: 20 } : { slot: email, most: 5 };
 const hour = 3600000;
 
 // Sessions, emailed codes and wrong-password counts expire on their own. They live in MongoDB,
@@ -50,12 +53,17 @@ export async function mongoLogins(db) {
     // Returns null, or the reason why no code can be sent now.
     async addCode(entry, seconds) {
       const now = Date.now();
-      const recent = await codes.countDocuments({ email: entry.email, createdAt: { $gt: new Date(now - hour) } });
-      if (recent >= codesPerHour) return 'limit';
+      const { slot, most } = codeLane(entry);
+      const recent = await codes.countDocuments({
+        email: entry.email,
+        purpose: entry.purpose === 'signin' ? 'signin' : { $ne: 'signin' },
+        createdAt: { $gt: new Date(now - hour) },
+      });
+      if (recent >= most) return 'limit';
       try {
         await codes.insertOne({
           // One code per email per clock minute. The unique key also stops parallel requests.
-          _id: entry.email + ' ' + Math.floor(now / 60000),
+          _id: slot + ' ' + Math.floor(now / 60000),
           ...entry,
           attempts: 0,
           createdAt: new Date(now),
@@ -109,7 +117,7 @@ const scripts = {
     return count`,
   addCode: `
     redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1] - ${hour})
-    if redis.call('ZCARD', KEYS[1]) >= ${codesPerHour} then return 'limit' end
+    if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[4]) then return 'limit' end
     if not redis.call('SET', KEYS[2], 1, 'NX', 'EX', 60) then return 'wait' end
     redis.call('ZADD', KEYS[1], ARGV[1], KEYS[3])
     redis.call('EXPIRE', KEYS[1], 3600)
@@ -120,7 +128,9 @@ const scripts = {
     if redis.call('HINCRBY', KEYS[1], 'attempts', 1) > ${codeAttempts} then return nil end
     return redis.call('HGET', KEYS[1], 'entry')`,
   dropCodes: `
-    for _, key in ipairs(redis.call('ZRANGE', KEYS[1], 0, -1)) do redis.call('DEL', key) end`,
+    for _, list in ipairs(KEYS) do
+      for _, key in ipairs(redis.call('ZRANGE', list, 0, -1)) do redis.call('DEL', key) end
+    end`,
 };
 
 export async function redisLogins(url) {
@@ -167,18 +177,20 @@ export async function redisLogins(url) {
     closeSessions: (email) => run('closeSessions', ['sessions:' + email]),
     countFailure: (slot, seconds) => run('countFailure', ['failures:' + slot], [seconds]),
     clearFailures: (slot) => client.del(prefix + 'failures:' + slot),
-    addCode: (entry, seconds) =>
-      run(
+    addCode(entry, seconds) {
+      const { slot, most } = codeLane(entry);
+      return run(
         'addCode',
-        ['codes:' + entry.email, 'wait:' + entry.email, 'code:' + entry.challenge],
-        [Date.now(), JSON.stringify(entry), seconds],
-      ),
+        ['codes:' + slot, 'wait:' + slot, 'code:' + entry.challenge],
+        [Date.now(), JSON.stringify(entry), seconds, most],
+      );
+    },
     async tryCode(challenge) {
       const entry = await run('tryCode', ['code:' + challenge]);
       return entry && JSON.parse(entry);
     },
     useCode: async (challenge) => (await client.del(prefix + 'code:' + challenge)) === 1,
-    dropCodes: (email) => run('dropCodes', ['codes:' + email]),
+    dropCodes: (email) => run('dropCodes', ['codes:' + email, 'codes:signin ' + email]),
     health: () => client.ping(),
     close: () => client.close(),
   };

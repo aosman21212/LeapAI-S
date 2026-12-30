@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Download, FileSpreadsheet, LoaderCircle } from 'lucide-react';
 import { uid, type UseCase } from './model';
+import { download } from './report';
 import { Modal, useText } from './shared';
-import { ImportError, readCases } from './spreadsheet';
+import { ImportError, readCases, toCsv } from './spreadsheet';
 
 export function ImportCases({ add, close }: { add: (cases: UseCase[]) => void; close: () => void }) {
   const t = useText();
@@ -69,15 +70,7 @@ export function ImportCases({ add, close }: { add: (cases: UseCase[]) => void; c
         t('An error message appears', 'تظهر رسالة خطأ'),
       ],
     ];
-    const link = document.createElement('a');
-    // The mark at the start tells Excel to read Arabic correctly.
-    const text = '\uFEFF' + rows.map((row) => row.map((cell) => `"${cell}"`).join(',')).join('\r\n') + '\r\n';
-    link.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-    link.download = 'leapai-scenarios.csv';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    download('leapai-scenarios.csv', toCsv(rows), 'text/csv');
   }
   return (
     <Modal title={t('Import scenarios', 'استيراد السيناريوهات')} close={close}>

@@ -13,7 +13,7 @@ import { createMongoStore } from './mongo-store.mjs';
 import { mongoTarget } from './mongo-target.mjs';
 import { authSettings, createAuth } from './auth.mjs';
 import { redisLogins } from './login-store.mjs';
-import { createMailer } from './mailer.mjs';
+import { createMailer, smtpUrl } from './mailer.mjs';
 import { createNotifier } from './notify.mjs';
 import { oauthSettings } from './oauth.mjs';
 
@@ -86,7 +86,7 @@ if (authMode === 'on') {
   // Without the code, anyone could claim an unregistered address, including a superadmin's.
   if (!settings.signupCode && !['localhost', '127.0.0.1'].includes(new URL(origin).hostname))
     throw Error('LEAP_QA_SIGNUP_CODE=off works only with a localhost origin. Remove it on a real server.');
-  mailer = createMailer(env.SMTP_URL, env.MAIL_FROM);
+  mailer = createMailer(smtpUrl(env), env.MAIL_FROM);
   providers = oauthSettings(env, origin);
 }
 const db = await openStorage();

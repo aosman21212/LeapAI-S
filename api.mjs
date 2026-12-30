@@ -19928,9 +19928,9 @@ async function handle(req, db, canPublish, { email: email3, notify } = {}) {
       if (!old || definition(old) !== definition(p)) return error62(403);
       if (!p.revision && (!old.submittedAt || old.archivedAt)) return error62(403);
     }
-    for (const r of Object.values(p.results)) {
-      for (const f of r.files) if (!await db.checkFile(f.id, f.size, f.type)) return error62(424);
-    }
+    const files = Object.values(p.results).flatMap((r) => r.files);
+    const found = await Promise.all(files.map((f) => db.checkFile(f.id, f.size, f.type)));
+    if (found.includes(false)) return error62(424);
     if (input2?.submit === true) {
       if (!p.tester || incomplete(p).length) return error62(422);
       p.submittedAt = (/* @__PURE__ */ new Date()).toISOString();

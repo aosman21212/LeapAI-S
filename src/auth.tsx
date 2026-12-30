@@ -658,8 +658,8 @@ export function Gate({ children }: { children: ReactNode }) {
               ) : (
                 <p>
                   {t(
-                    'Sign in with your work email and password. We may email you a 6-digit code when you create an account or reset your password. If a superadmin added you, create an account with the same email to set your password.',
-                    'سجّل الدخول ببريد العمل وكلمة المرور. قد نرسل رمزًا من 6 أرقام إلى بريدك عند إنشاء حساب أو إعادة تعيين كلمة المرور. إذا أضافك المشرف العام، فأنشئ حسابًا بالبريد نفسه لتعيين كلمة المرور.',
+                    'Sign in with your work email and password. We may email you a 6-digit code when you sign in, create an account or reset your password. If a superadmin added you, create an account with the same email to set your password.',
+                    'سجّل الدخول ببريد العمل وكلمة المرور. قد نرسل رمزًا من 6 أرقام إلى بريدك عند تسجيل الدخول أو إنشاء حساب أو إعادة تعيين كلمة المرور. إذا أضافك المشرف العام، فأنشئ حسابًا بالبريد نفسه لتعيين كلمة المرور.',
                   )}
                 </p>
               )}

@@ -8,6 +8,8 @@ server {
     server_name qa.example.test;
     ssl_certificate /etc/nginx/tls/qa.example.test.crt;
     ssl_certificate_key /etc/nginx/tls/qa.example.test.key;
+    # Browsers that visited once use only HTTPS for a year. Keep the certificate valid.
+    add_header Strict-Transport-Security "max-age=31536000" always;
 
     # No access until IT enables an approved internal CIDR or equivalent controls.
     # allow 10.22.40.0/24;

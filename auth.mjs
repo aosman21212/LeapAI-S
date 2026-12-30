@@ -49,6 +49,8 @@ export function authSettings(env) {
     throw Error('LEAP_QA_EMAIL_DOMAINS must list domains such as example.com.');
   const signupCode = env.LEAP_QA_SIGNUP_CODE || 'on';
   if (!['on', 'off'].includes(signupCode)) throw Error('LEAP_QA_SIGNUP_CODE must be on or off.');
+  const signinCode = env.LEAP_QA_SIGNIN_CODE || 'off';
+  if (!['on', 'off'].includes(signinCode)) throw Error('LEAP_QA_SIGNIN_CODE must be on or off.');
   const notifications = env.LEAP_QA_NOTIFICATIONS || 'on';
   if (!['on', 'off'].includes(notifications)) throw Error('LEAP_QA_NOTIFICATIONS must be on or off.');
   const sessionMinutes = Number(env.LEAP_QA_SESSION_MINUTES || 15);
@@ -59,12 +61,13 @@ export function authSettings(env) {
     superadmins: new Set(superadmins),
     domains: new Set(domains),
     signupCode: signupCode === 'on',
+    signinCode: signinCode === 'on',
     notifications: notifications === 'on',
   };
 }
 
 export async function createAuth(db, settings, sendCode, providers = {}, logins) {
-  const { superadmins, domains, signupCode, notifications, sessionMinutes } = settings;
+  const { superadmins, domains, signupCode, signinCode, notifications, sessionMinutes } = settings;
   const users = db.collection('users');
   logins ??= await mongoLogins(db);
 
@@ -194,6 +197,8 @@ export async function createAuth(db, settings, sendCode, providers = {}, logins)
     if (refused) return refused;
     const account = view(user);
     if (account.disabled) return problem(403, 'disabled');
+    // The password alone is not enough. The session opens in verify().
+    if (signinCode) return issue(address, 'signin');
     return reply(await profile(account), 200, { 'set-cookie': await open(address) });
   }
   async function changePassword(input, account) {

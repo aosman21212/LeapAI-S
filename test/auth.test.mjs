@@ -107,6 +107,8 @@ async function start(t, extra) {
 
   function send(path, { body, cookie, headers } = {}) {
     return new Promise((resolve, reject) => {
+      // Say which request failed. A connection can also break while the answer is being read.
+      const fail = (error) => reject(Object.assign(Error(error.message + ' at ' + path), { code: error.code }));
       const req = request(
         {
           host,
@@ -125,6 +127,7 @@ async function start(t, extra) {
         },
         (res) => {
           let text = '';
+          res.on('error', fail);
           res.on('data', (chunk) => (text += chunk));
           res.on('end', () =>
             resolve({
@@ -136,7 +139,7 @@ async function start(t, extra) {
           );
         },
       );
-      req.on('error', reject);
+      req.on('error', fail);
       req.end(body === undefined ? undefined : JSON.stringify(body));
     });
   }
@@ -310,6 +313,51 @@ test('Sign-in needs only the password, and reset replaces it with an emailed cod
   await db.collection('loginFailures').deleteMany({});
   const guesses = await Promise.all(Array.from({ length: 14 }, () => signin({ password: 'wrong-password' })));
   assert.ok(guesses.filter((r) => r.status === 401).length <= 20 && guesses.some((r) => r.status === 429));
+});
+
+for (const [store, extra, skipped] of [
+  ['MongoDB', {}, skip],
+  ['Redis', { REDIS_URL: process.env.TEST_REDIS_URL }, skip || (!process.env.TEST_REDIS_URL && 'Set TEST_REDIS_URL')],
+])
+  test('Sign-in can also ask for an emailed code with ' + store, { skip: skipped }, async (t) => {
+    const settings = { ...extra, LEAP_QA_SIGNUP_CODE: 'off', LEAP_QA_SIGNIN_CODE: 'on' };
+    const { mails, send, finish } = await start(t, settings);
+    const email = randomUUID() + '@company.test';
+    const post = (path, body) => send('/api/auth/' + path, { body: { email, password, ...body } });
+    const verify = (body) => send('/api/auth/verify', { body });
+    assert.equal((await post('signup')).status, 200);
+    assert.equal((await post('signin', { password: 'wrong-password' })).status, 401);
+    assert.equal((await post('signin', { email: randomUUID() + '@company.test' })).status, 401);
+    assert.equal(mails.length, 0, 'A wrong password sends nothing');
+
+    // Reset requests by a stranger must not use up the owner's sign-in codes.
+    assert.equal((await post('reset')).status, 200);
+    assert.equal((await post('reset')).status, 429);
+    for (let n = 0; n < 100 && !mails.length; n++) await pause(20);
+
+    const count = mails.length;
+    const asked = await post('signin');
+    assert.deepEqual([asked.status, asked.cookie, Object.keys(asked.data)], [200, undefined, ['challenge']]);
+    assert.equal(mails.length, count + 1);
+    assert.equal((await post('signin')).data.error, 'wait');
+    const good = { challenge: asked.data.challenge, code: /code: (\d{6})/.exec(mails.at(-1))[1] };
+    const bad = good.code === '000000' ? '000001' : '000000';
+    assert.equal((await verify({ ...good, code: bad })).status, 400);
+    const entered = await finish(good);
+    assert.equal(entered.email, email);
+    assert.equal((await send('/api/auth/me', { cookie: entered.cookie })).status, 200);
+    assert.equal((await verify(good)).status, 400, 'Works once');
+  });
+
+test('A password change cancels a waiting sign-in code', { skip }, async (t) => {
+  const { send, ask, join } = await start(t, { LEAP_QA_SIGNIN_CODE: 'on' });
+  const email = 'sam@company.test';
+  const { cookie } = await join(email);
+  const waiting = await ask('signin', { email });
+  const body = { current: password, password: 'a-new-password' };
+  assert.equal((await send('/api/auth/password', { cookie, body })).status, 200);
+  assert.equal((await send('/api/auth/verify', { body: waiting })).status, 400);
+  assert.throws(() => authSettings({ LEAP_QA_SUPERADMINS: boss, LEAP_QA_SIGNIN_CODE: 'yes' }), /LEAP_QA_SIGNIN_CODE/);
 });
 
 test('Reset does not reveal which emails have an account', { skip }, async (t) => {

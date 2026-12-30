@@ -1,5 +1,15 @@
 import nodemailer from './mail-driver.cjs';
 
+// The mail server can be one SMTP_URL, or separate SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER and SMTP_PASS.
+export function smtpUrl(env) {
+  const host = env.SMTP_HOST?.trim();
+  if (env.SMTP_URL?.trim() || !host) return env.SMTP_URL;
+  const user = env.SMTP_USER?.trim();
+  const login = user ? encodeURIComponent(user) + ':' + encodeURIComponent(env.SMTP_PASS?.trim() || '') + '@' : '';
+  const port = env.SMTP_PORT?.trim();
+  return (env.SMTP_SECURE?.trim() === 'true' ? 'smtps://' : 'smtp://') + login + host + (port ? ':' + port : '');
+}
+
 // SMTP_URL examples: smtp://mailpit:1025, smtps://user:password@smtp.example.test
 export function createMailer(url, from) {
   let transport;
