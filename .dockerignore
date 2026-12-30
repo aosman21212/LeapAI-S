@@ -15,6 +15,8 @@
 !mailer.mjs
 !notify.mjs
 !mail-driver.cjs
+!claude.mjs
+!claude-driver.cjs
 !tools/
 tools/*
 !tools/backup.mjs

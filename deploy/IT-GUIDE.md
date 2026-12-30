@@ -27,6 +27,9 @@ Deploy the Node.js application and API together at the root of an internal HTTPS
 | `MAIL_FROM` | Sender of the sign-in emails |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google sign-in. Callback: origin plus `/api/auth/google/callback` |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Optional GitHub sign-in. Callback: origin plus `/api/auth/github/callback` |
+| `ANTHROPIC_API_KEY`, `CLAUDE_GITHUB_TOKEN` | Optional testing with Claude. Both are secrets, and the feature is off until both are set. The GitHub token needs only Contents: Read-only for chosen repositories: every developer in LeapAI QA can use it to have those repositories read. Linked code is sent to Anthropic. The server needs outbound HTTPS to `api.anthropic.com` |
+| `CLAUDE_TEST_LIMIT`, `CLAUDE_MONTH_LIMIT` | Spending limits in dollars for one run (default 5) and one calendar month in UTC (default 50) |
+| `CLAUDE_MODEL` | Optional Claude model ID. The default is `claude-opus-5-6`, which requires 30-day data retention |
 | `LEAP_QA_AUTH` | `on` by default in company mode. `off` removes sign-in and all role checks |
 | `LEAP_QA_PROXY_PORT` | Optional Compose loopback port, default `8787` |
 | `LEAP_QA_PORT` | Optional managed Node.js listen port, default `8787` |

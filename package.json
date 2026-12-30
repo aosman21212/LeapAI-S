@@ -21,6 +21,7 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@redis/client": "6.4.0",
     "lucide-react": "1.97.0",
     "mongodb": "7.10.1",

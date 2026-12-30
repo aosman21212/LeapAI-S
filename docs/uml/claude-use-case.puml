@@ -1,0 +1,67 @@
+@startuml claude-use-case
+left to right direction
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #475569
+skinparam LegendBackgroundColor #FEF9C3
+skinparam LegendBorderColor #CA8A04
+skinparam nodesep 35
+skinparam ranksep 90
+
+title LeapAI QA - Testing with Claude - Use case diagram
+
+actor "Superadmin" as SA
+actor "Admin\n(Developer)" as D
+actor "User\n(QA Tester)" as T
+SA -|> D
+D -|> T
+
+rectangle "LeapAI QA" {
+  usecase "Connect Claude and GitHub" as Connect
+  usecase "Set a spending limit" as Limit
+  usecase "Link the code repository\nto a project" as Link
+  usecase "Check and publish\nthe scenarios" as Publish
+  usecase "Ask Claude to write scenarios" as Draft
+  usecase "Test with Claude" as Test
+  usecase "Stop a Claude test" as Stop
+  usecase "Review and correct\nClaude's results" as Review
+  usecase "Submit the test run" as Submit
+  usecase "Read the project code" as Read
+  usecase "Save draft results\nand evidence" as Save
+  usecase "Run each scenario" as Run
+  usecase "Explain a failure:\nfile, line, suggested fix" as Explain
+}
+
+actor "GitHub" as G <<external system>>
+actor "Claude" as C <<external system>>
+
+SA --> Connect
+SA --> Limit
+D --> Link
+D --> Publish
+D --> Draft
+T --> Test
+T --> Stop
+T --> Review
+T --> Submit
+
+Draft ..> Read : <<include>>
+Test ..> Read : <<include>>
+Test ..> Save : <<include>>
+Test ..> Run : <<include>>
+Stop .> Test : <<extend>>
+Submit .> Review : <<include>>
+Explain .> Run : <<extend>>\nonly if it fails
+
+Read --> G
+Read --> C
+Save --> C
+Run --> C
+Explain --> C
+
+legend bottom
+  Only a person submits. Claude saves drafts and never changes the project's code.
+endlegend
+@enduml

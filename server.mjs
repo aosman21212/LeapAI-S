@@ -16,6 +16,7 @@ import { redisLogins } from './login-store.mjs';
 import { createMailer, smtpUrl } from './mailer.mjs';
 import { createNotifier } from './notify.mjs';
 import { oauthSettings } from './oauth.mjs';
+import { claudeSettings, createClaude } from './claude.mjs';
 
 const env = process.env;
 const mode = env.LEAP_QA_MODE || 'local';
@@ -89,6 +90,7 @@ if (authMode === 'on') {
   mailer = createMailer(smtpUrl(env), env.MAIL_FROM);
   providers = oauthSettings(env, origin);
 }
+const claudeOptions = claudeSettings(env);
 const db = await openStorage();
 let auth = null;
 let redis;
@@ -104,6 +106,18 @@ if (settings) {
     await db.close();
     throw error;
   }
+}
+
+let claude = null;
+if (claudeOptions) {
+  if (!db.db) console.log('Testing with Claude is off. It needs MongoDB storage.');
+  else
+    try {
+      claude = await createClaude(claudeOptions, db);
+    } catch (error) {
+      await Promise.all([db.close(), redis?.close()]);
+      throw error;
+    }
 }
 
 const types = {
@@ -133,8 +147,10 @@ async function asset(pathname) {
   const path = await realpath(join(root, pathname));
   if (!path.startsWith(root + sep)) return problem(404, 'Not found');
   let data = await readFile(path);
+  if (pathname === '/index.html' && claude)
+    data = data.toString('utf8').replace('<html lang="en"', '<html data-claude="true" lang="en"');
   if (pathname === '/index.html' && company)
-    data = data.toString('utf8').replace('<html lang="en">', '<html lang="en" data-company="true"' + (auth ? ' data-auth="true" data-providers="' + Object.keys(providers).join(' ') + '">' : '>'));
+    data = data.toString('utf8').replace('lang="en">', 'lang="en" data-company="true"' + (auth ? ' data-auth="true" data-providers="' + Object.keys(providers).join(' ') + '">' : '>'));
   return new Response(data, { headers: { 'content-type': types[extname(pathname)] } });
 }
 async function route(req) {
@@ -187,6 +203,8 @@ async function route(req) {
   const request = new Request(url, options);
   const handled = await auth?.handle(request, account);
   if (handled) return handled;
+  if (claude && /^\/api\/claude(\/|$)/.test(url.pathname))
+    return claude.handle(request, !auth || account.role !== 'user', account?.email);
   return handle(request, db, !auth || account.role !== 'user', {
     email: account?.email,
     notify: notify && ((event, project, summary) => notify(event, project, summary, account.email)),
@@ -239,6 +257,7 @@ let closing = false;
 function closeStorage() {
   if (closing) return;
   closing = true;
+  claude?.close();
   void Promise.all([db.close(), redis?.close()]).catch(() => {
     console.error('Unable to close storage cleanly.');
     process.exitCode = 1;

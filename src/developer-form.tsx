@@ -12,6 +12,7 @@ import {
   Copy,
   Info,
   FileUp,
+  Sparkles,
   Pencil,
 } from 'lucide-react';
 import {
@@ -20,6 +21,7 @@ import {
   uid,
   formattedId,
   projectTypes,
+  validCode,
   validEndpoint,
   type Project,
   type Kind,
@@ -27,6 +29,7 @@ import {
   type Scenario,
 } from './model';
 import { ImportCases } from './import-cases';
+import { ClaudeDraft, claudeOn } from './claude';
 import { ScenarioForm } from './scenario-form';
 import { useText, Language, KindIcon, kindText, endpoints } from './shared';
 
@@ -53,13 +56,15 @@ export function Developer({ p, update, send, notice }: Props) {
   const ar = useContext(Language),
     t = useText(),
     [show, setShow] = useState(false),
-    [importing, setImporting] = useState(false);
+    [importing, setImporting] = useState(false),
+    [writing, setWriting] = useState(false);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [warning, warn] = useState('');
   const [popup, setPopup] = useState<Popup | null>(null);
   const cases = listed(p),
     all = cases.flatMap((c) => c.scenarios),
-    ready = !!p.name.trim() && validEndpoint(p);
+    goodCode = !p.code || validCode(p.code),
+    ready = !!p.name.trim() && validEndpoint(p) && goodCode;
   // A project that is already with QA opens on its scenarios.
   const [details, showDetails] = useState(!(p.revision && ready));
   const fields = p.access,
@@ -70,6 +75,23 @@ export function Developer({ p, update, send, notice }: Props) {
   }
   function access(patch: Partial<Project['access']>) {
     edit({ access: { ...fields, ...patch } });
+  }
+  function editCode(patch: { repository?: string; branch?: string }) {
+    const code = { repository: '', branch: '', ...p.code, ...patch };
+    code.repository = code.repository.trim();
+    code.branch = code.branch.trim();
+    edit({ code: code.repository || code.branch ? code : undefined });
+  }
+  function writeWithClaude() {
+    if (p.code?.repository && goodCode) return setWriting(true);
+    showDetails(true);
+    warn(
+      t(
+        'Add the GitHub address of the code first, such as https://github.com/company/project.',
+        'أضف أولًا رابط الكود على GitHub، مثل https://github.com/company/project.',
+      ),
+    );
+    jump('repository');
   }
   function changeCase(c: UseCase, patch: Partial<UseCase>) {
     edit({ cases: p.cases.map((x) => (x.id === c.id ? { ...x, ...patch } : x)) });
@@ -147,6 +169,15 @@ export function Developer({ p, update, send, notice }: Props) {
             : t('Add the test access details.', 'أضف تفاصيل الوصول للاختبار.'),
       );
     }
+    if (!goodCode) {
+      jump('repository');
+      return warn(
+        t(
+          'Enter a GitHub address such as https://github.com/company/project, and a valid branch name.',
+          'أدخل رابط GitHub مثل https://github.com/company/project واسم فرع صحيحًا.',
+        ),
+      );
+    }
     if (!cases.length) return openCase(true);
     for (const c of cases) {
       const s = c.scenarios.find((x) => !x.title.trim() || !x.expected.trim());
@@ -169,17 +200,19 @@ export function Developer({ p, update, send, notice }: Props) {
     }
     edit({ cases: [...kept, ...cases] });
     setImporting(false);
+    setWriting(false);
     const count = cases.reduce((sum, c) => sum + c.scenarios.length, 0);
     notice(
       t(
-        `Imported scenarios: ${count}. Use cases: ${cases.length}.`,
-        `السيناريوهات المستوردة: ${count}. حالات الاستخدام: ${cases.length}.`,
+        `Added scenarios: ${count}. Use cases: ${cases.length}.`,
+        `السيناريوهات المضافة: ${count}. حالات الاستخدام: ${cases.length}.`,
       ),
     );
   }
   return (
     <>
       {importing && <ImportCases add={addImported} close={() => setImporting(false)} />}
+      {writing && <ClaudeDraft p={p} add={addImported} close={() => setWriting(false)} />}
       {popup && <ScenarioForm {...popup} key={popup.key} save={savePopup} close={() => setPopup(null)} />}
       <form
         id="project-form"
@@ -235,6 +268,12 @@ export function Developer({ p, update, send, notice }: Props) {
               <FileUp size={16} />
               {t('Import from Excel or CSV', 'استيراد من Excel أو CSV')}
             </button>
+            {claudeOn && (
+              <button type="button" className="link" onClick={writeWithClaude}>
+                <Sparkles size={16} />
+                {t('Write scenarios with Claude', 'كتابة السيناريوهات بواسطة Claude')}
+              </button>
+            )}
           </aside>
           <div className="stack">
             <section className="card">
@@ -358,6 +397,40 @@ export function Developer({ p, update, send, notice }: Props) {
                     placeholder={t('Optional setup instructions', 'تعليمات إضافية (اختياري)')}
                   />
                 </label>
+                {(claudeOn || p.code) && (
+                  <>
+                    <h3>
+                      <Sparkles size={18} />
+                      {t('Code for Claude', 'الكود لـ Claude')}
+                    </h3>
+                    <label>
+                      {t('GitHub repository', 'مستودع GitHub')}
+                      <input
+                        id="repository"
+                        dir="ltr"
+                        maxLength={300}
+                        placeholder="https://github.com/company/project"
+                        value={p.code?.repository || ''}
+                        onChange={(e) => editCode({ repository: e.target.value })}
+                        onBlur={() => {
+                          // GitHub's copy button adds .git to the address.
+                          const repository = p.code?.repository.replace(/\/$/, '').replace(/\.git$/, '');
+                          if (repository !== p.code?.repository) editCode({ repository });
+                        }}
+                      />
+                    </label>
+                    <label>
+                      {t('Branch', 'الفرع')}
+                      <input
+                        dir="ltr"
+                        maxLength={200}
+                        placeholder={t('Optional: the default branch', 'اختياري: الفرع الافتراضي')}
+                        value={p.code?.branch || ''}
+                        onChange={(e) => editCode({ branch: e.target.value })}
+                      />
+                    </label>
+                  </>
+                )}
                 <div className="tip">
                   <Info size={16} />
                   {t(

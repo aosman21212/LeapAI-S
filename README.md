@@ -60,6 +60,25 @@ To send real emails instead, leave out `mail` and set `SMTP_URL` and `MAIL_FROM`
 
 To ask for an emailed code after the password at every sign-in, also set `LEAP_QA_SIGNIN_CODE=on`. Set up email first: if the code cannot arrive, nobody can sign in with a password.
 
+## Test with Claude (optional)
+
+Claude can write scenarios from a project's GitHub code, and test the project by running a copy of it. Results are drafts: a tester confirms each one before submitting.
+
+Before you turn it on, get your company's approval:
+
+- The linked code and the scenarios are sent to Anthropic. The test address, login and access notes are not.
+- It needs a paid Claude Console account. The default model requires 30-day data retention.
+
+1. Create an API key in the [Claude Console](https://platform.claude.com/).
+2. On GitHub, create a [fine-grained token](https://github.com/settings/personal-access-tokens) for only the repositories you want to test, with **Contents: Read-only**.
+3. Put both in `.env` as `ANTHROPIC_API_KEY` and `CLAUDE_GITHUB_TOKEN`, then run `docker compose up -d --build`.
+4. As a developer, add the GitHub repository in **Project details**. **Write scenarios with Claude** is beside the import link.
+5. As a tester, open the project and choose **Test with Claude**.
+
+`CLAUDE_TEST_LIMIT` (default 5) and `CLAUDE_MONTH_LIMIT` (default 50) are spending limits in dollars. A run can pass its limit slightly, because Claude finishes the step it is on. A run tests up to 50 scenarios and lasts two hours at most.
+
+It works best for websites and APIs that start from their code. Scenarios that need a phone, a real account or an outside service are marked Blocked. Finished runs are deleted from the Claude account; runs that failed are kept there so you can see why.
+
 ## Everyday commands
 
 | Task | Command |

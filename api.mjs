@@ -19736,10 +19736,13 @@ function scenarios(p) {
 function needsEvidence(r) {
   return (r.status === "failed" || r.status === "blocked") && !r.note.trim() && !r.files.length;
 }
+function validCode({ repository, branch }) {
+  return /^https:\/\/github\.com\/\w[\w.-]*\/\w[\w.-]*$/.test(repository) && (branch === "" || /^\w[\w./-]*$/.test(branch) && !branch.includes(".."));
+}
 function incomplete(p) {
   return scenarios(p).filter((s) => {
     const r = p.results[s.id] || emptyResult;
-    return r.status === "untested" || needsEvidence(r);
+    return r.status === "untested" || needsEvidence(r) || r.claude === "draft";
   });
 }
 function summarize(p) {
@@ -19810,6 +19813,7 @@ var schema = external_exports.object({
     password: external_exports.string().max(500),
     notes: info
   }),
+  code: external_exports.object({ repository: external_exports.string().max(300), branch: external_exports.string().max(200) }).refine(validCode).optional(),
   cases: external_exports.array(
     external_exports.object({
       id,
@@ -19823,15 +19827,16 @@ var schema = external_exports.object({
       status: external_exports.enum(statuses),
       note: info,
       files: external_exports.array(file2).max(maxAttachments),
-      carried: external_exports.literal(true).optional()
+      carried: external_exports.literal(true).optional(),
+      claude: external_exports.enum(["draft", "confirmed"]).optional()
     })
   ),
   tester: external_exports.string().trim().max(150),
   submittedAt: external_exports.string().max(50)
 });
 function definition(p) {
-  const { name, type, access, cases } = schema.parse(p);
-  return JSON.stringify({ name, type, access, cases });
+  const { name, type, access, code, cases } = schema.parse(p);
+  return JSON.stringify({ name, type, access, code, cases });
 }
 function reply(data, status = 200) {
   return Response.json(data, {

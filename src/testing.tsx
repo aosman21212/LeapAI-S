@@ -13,6 +13,7 @@ import {
   CircleDot,
   RotateCcw,
   Paperclip,
+  Sparkles,
   CheckCheck,
   LoaderCircle,
 } from 'lucide-react';
@@ -245,6 +246,12 @@ function CaseList({ p, active, select }: ListProps) {
                       <span className="sr">{statusText(ar)[r.status]}</span>
                       <bdi>{s.title}</bdi>
                       {needsEvidence(r) && <Paperclip className="blocked" size={16} />}
+                      {r.claude === 'draft' && (
+                        <>
+                          <Sparkles className="blocked" size={16} />
+                          <span className="sr">{t('Check this result', 'راجع هذه النتيجة')}</span>
+                        </>
+                      )}
                     </button>
                   );
                 })}
@@ -278,16 +285,18 @@ type TestProps = ListProps & {
   saving: boolean;
   failed: boolean;
   submit: () => void;
+  // True while Claude is testing. Nobody edits results in this window meanwhile.
+  paused: boolean;
 };
 export function TestDesk(props: TestProps) {
-  const { p, active, select, patch, uploading, upload, saving, failed, submit } = props;
+  const { p, active, select, patch, uploading, upload, saving, failed, submit, paused } = props;
   const t = useText(),
     ar = useContext(Language),
     all = scenarios(p),
     i = all.findIndex((s) => s.id === active),
     s = all[i];
   const r = p.results[active] || emptyResult,
-    locked = !!p.submittedAt;
+    locked = !!p.submittedAt || paused;
   const [err, setError] = useState(''),
     [drag, dragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -362,6 +371,9 @@ export function TestDesk(props: TestProps) {
                   <StatusIcon status={r.status} size={16} />
                   {statusText(ar)[r.status]}
                 </span>
+                {r.claude === 'confirmed' && (
+                  <small>{t('Tested by Claude, checked by a tester', 'اختبره Claude وراجعه مختبِر')}</small>
+                )}
                 {r.carried && <small>{t('Kept from the previous test run', 'من الجولة السابقة')}</small>}
               </div>
               <div className="flex pager">
@@ -417,19 +429,37 @@ export function TestDesk(props: TestProps) {
                   <div className="flex between">
                     <h3>{t('Test result', 'نتيجة الاختبار')}</h3>
                     {r.status !== 'untested' && (
-                      <button className="link reset" onClick={() => change({ status: 'untested' })}>
+                      <button className="link reset" onClick={() => change({ status: 'untested', claude: undefined })}>
                         <RotateCcw size={16} />
                         {t('Reset status', 'إعادة تعيين الحالة')}
                       </button>
                     )}
                   </div>
+                  {r.claude === 'draft' && (
+                    <div className="claude-check">
+                      <Sparkles size={18} />
+                      <span className="grow">
+                        {t(
+                          'Tested by Claude. Check the note and evidence, then confirm or choose another result.',
+                          'اختبره Claude. راجع الملاحظة والأدلة، ثم أكّد النتيجة أو اختر نتيجة أخرى.',
+                        )}
+                      </span>
+                      <button className="btn primary compact" onClick={() => change({ claude: 'confirmed' })}>
+                        <Check size={16} />
+                        {t('Confirm', 'تأكيد')}
+                      </button>
+                    </div>
+                  )}
                   <div className="results">
                     {statuses.slice(0, 3).map((k) => (
                       <button
                         key={k}
                         aria-pressed={r.status === k}
                         className={'btn choice ' + k}
-                        onClick={() => change({ status: k })}
+                        onClick={() =>
+                          // Choosing the same result confirms it. Another one is the tester's own.
+                          change({ status: k, claude: r.claude && r.status === k ? 'confirmed' : undefined })
+                        }
                       >
                         <StatusIcon status={k} size={18} />
                         {statusText(ar)[k]}
@@ -459,7 +489,7 @@ export function TestDesk(props: TestProps) {
                     <textarea
                       id="note"
                       maxLength={8000}
-                      rows={3}
+                      rows={r.claude ? 8 : 3}
                       value={r.note}
                       onChange={(e) => change({ note: e.target.value })}
                       placeholder={t('Describe what happened…', 'اكتب ما حدث أثناء الاختبار…')}

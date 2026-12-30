@@ -39,6 +39,7 @@ import {
 } from './model';
 import { countCases, Developer } from './developer-form';
 import { ProjectPicker, projectUrl } from './project-picker';
+import { ClaudeTest, claudeOn } from './claude';
 import { TestDesk } from './testing';
 import { exportCsv, exportReport } from './report';
 
@@ -128,7 +129,8 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
   const [dialog, popup] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false),
     [loading, load] = useState(true),
-    [uploading, upload] = useState(false);
+    [uploading, upload] = useState(false),
+    [paused, pause] = useState(false);
   const [saving, setSaving] = useState(false),
     [error, setError] = useState<Feedback | null>(null),
     [modalError, modalFail] = useState<Feedback | null>(null);
@@ -254,7 +256,7 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
   }
   function patch(id: string, r: Partial<Result>) {
     const x = live.current;
-    if (x.submittedAt || busy || loading) return;
+    if (x.submittedAt || busy || loading || paused) return;
     update({
       ...x,
       results: { ...x.results, [id]: { ...(x.results[id] || emptyResult), ...r, carried: undefined } },
@@ -263,6 +265,17 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
     setSaving(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), r.note !== undefined ? 420 : 30);
+  }
+  async function refresh() {
+    try {
+      const x = await read<Project>('?id=' + live.current.id);
+      // Keep the page as it is if another project was opened meanwhile.
+      if (x.id !== live.current.id || dirty.current) return;
+      update(x);
+      updateList(x);
+    } catch {
+      setError(loadError);
+    }
   }
   async function switchProject() {
     if (!uploading && !busy && (await flush())) location.assign('/qa');
@@ -633,8 +646,12 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                   </button>
                 </div>
               )}
+              {claudeOn && !locked && project.code?.repository && (
+                <ClaudeTest key={'claude-' + p.id} p={project} flush={flush} refresh={refresh} pause={pause} />
+              )}
               <TestDesk
                 key={p.id}
+                paused={paused}
                 p={p}
                 active={active}
                 select={select}
@@ -813,8 +830,8 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                 <>
                   <p>
                     {t(
-                      'Record a result for every scenario. Add a note or file for failed and blocked tests.',
-                      'سجّل نتيجة لكل سيناريو، وأضف ملاحظة أو ملفًا لكل اختبار فاشل أو متعذّر.',
+                      'Record a result for every scenario and confirm the results from Claude. Add a note or file for failed and blocked tests.',
+                      'سجّل نتيجة لكل سيناريو وأكّد نتائج Claude، وأضف ملاحظة أو ملفًا لكل اختبار فاشل أو متعذّر.',
                     )}
                   </p>
                   <div className="project-options">
@@ -834,7 +851,9 @@ export default function Workspace({ dev = false }: { dev?: boolean }) {
                           <small>
                             {(p.results[s.id] || emptyResult).status === 'untested'
                               ? t('Untested', 'لم يُختبر')
-                              : t('Missing evidence', 'الدليل مطلوب')}
+                              : p.results[s.id].claude === 'draft'
+                                ? t('Check the result from Claude', 'راجع نتيجة Claude')
+                                : t('Missing evidence', 'الدليل مطلوب')}
                           </small>
                         </span>
                         <ChevronRight className="flip" size={16} />

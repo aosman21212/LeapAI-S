@@ -1,0 +1,97 @@
+@startuml claude-activity
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam ArrowColor #475569
+skinparam NoteBackgroundColor #FEF9C3
+skinparam NoteBorderColor #CA8A04
+
+title LeapAI QA - Testing with Claude - Activity diagram
+
+|#EFF6FF|Developer|
+|#F0FDF4|QA Tester|
+|#F8FAFC|LeapAI QA|
+|#FFF7ED|Claude|
+
+|Developer|
+start
+:Link the code repository
+to the project;
+if (Write scenarios with Claude?) then (yes)
+  |Claude|
+  :Read the code, draft
+  use cases and scenarios;
+  |Developer|
+  :Open the drafts;
+else (no)
+  :Write scenarios
+  by hand;
+endif
+:Check, correct and publish
+(Send to QA);
+
+|QA Tester|
+:Open the project and click
+**Test with Claude**;
+note left
+  The tester can stop Claude
+  at any time. Finished
+  drafts are kept.
+end note
+|LeapAI QA|
+if (Repository linked and\nspending limit not reached?) then (yes)
+  :Start a temporary workspace
+  with a copy of the code;
+  |Claude|
+  :Read the code and
+  start the project;
+  if (Project starts?) then (yes)
+    while (Untested scenario left?) is (yes)
+      :Follow the steps and compare
+      with the expected result;
+      switch (Result?)
+      case (passed)
+        :**Passed**
+        Short note;
+      case (failed)
+        :**Failed**
+        Note and evidence,
+        likely file and line,
+        suggested fix;
+      case (could not run)
+        :**Blocked**
+        Reason;
+      endswitch
+      :Send this result
+      to LeapAI QA;
+    endwhile (no)
+  else (no)
+    :Mark untested scenarios
+    **Blocked**, with the reason;
+  endif
+  |LeapAI QA|
+  :Check each result and save it
+  as a **draft** when it arrives,
+  marked "Tested by Claude";
+else (no)
+  :Show the reason.
+  The tester tests
+  by hand;
+endif
+|QA Tester|
+repeat
+  :Review each result.
+  Correct it or test by hand;
+repeat while (All results confirmed?) is (no) not (yes)
+:Enter name and **Submit**;
+note left
+  Only a person submits.
+  Claude never changes the code
+  or a person's result.
+end note
+|LeapAI QA|
+:Lock the results and
+export the report;
+stop
+@enduml

@@ -518,6 +518,36 @@ select:disabled {
   color: var(--on-success-container);
   background: var(--success-container);
 }
+.claude-bar,
+.claude-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--on-primary-soft);
+  background: var(--primary-soft);
+}
+.claude-bar {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.claude-check {
+  padding: 8px 12px;
+  margin: 8px 0 12px;
+  font-size: var(--small);
+  line-height: var(--small-line);
+  border-radius: 8px;
+}
+:is(.claude-bar, .claude-check) > svg {
+  flex-shrink: 0;
+}
+.claude-bar small {
+  display: block;
+}
+.claude-list {
+  margin: 0 0 16px;
+  padding-inline-start: 20px;
+}
 .avatar {
   width: 28px;
   height: 28px;
@@ -2169,6 +2199,15 @@ body:has(dialog[open]) {
   }
 }
 @media (max-width: 760px) {
+  .claude-bar {
+    flex-wrap: wrap;
+  }
+  .claude-bar > .grow {
+    flex-basis: calc(100% - 40px);
+  }
+  .claude-bar > .btn {
+    width: 100%;
+  }
   .workspace main {
     padding: 16px;
     gap: 16px;

@@ -28,6 +28,12 @@ services:
       GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
       GITHUB_CLIENT_ID: "${GITHUB_CLIENT_ID:-}"
       GITHUB_CLIENT_SECRET: "${GITHUB_CLIENT_SECRET:-}"
+      # Testing with Claude stays off until both keys are set.
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      CLAUDE_GITHUB_TOKEN: "${CLAUDE_GITHUB_TOKEN:-}"
+      CLAUDE_TEST_LIMIT: "${CLAUDE_TEST_LIMIT:-5}"
+      CLAUDE_MONTH_LIMIT: "${CLAUDE_MONTH_LIMIT:-50}"
+      CLAUDE_MODEL: "${CLAUDE_MODEL:-}"
     ports:
       - "127.0.0.1:${LEAP_QA_PROXY_PORT:-8787}:8787"
     restart: unless-stopped

@@ -198,6 +198,7 @@ export function exportCsv(project: Project, ar: boolean) {
     t('Expected result', 'النتيجة المتوقعة'),
     t('Status', 'الحالة'),
     t('Kept from the previous run', 'من الجولة السابقة'),
+    t('Tested by Claude', 'اختبره Claude'),
     t('Tester notes', 'ملاحظات المختبِر'),
     t('Evidence', 'أدلة الاختبار'),
     t('Tested by', 'المختبِر'),
@@ -214,6 +215,7 @@ export function exportCsv(project: Project, ar: boolean) {
       s.expected,
       statusText(ar)[r.status],
       r.carried ? t('Yes', 'نعم') : '',
+      r.claude ? t('Yes, checked by the tester', 'نعم، وراجعه المختبِر') : '',
       r.note,
       r.files.map((f) => f.name).join('\n'),
       project.tester,
@@ -273,6 +275,7 @@ export async function exportReport(project: Project, ar: boolean, mode: 'print' 
         <div class="row"><span class="id" dir="ltr">${id}</span>${pill(status)}</div>
         <h4 dir="auto">${esc(scenario.title)}</h4>
         ${result.carried ? `<div class="carried">${t('Kept from the previous test run', 'نتيجة محفوظة من الجولة السابقة')}</div>` : ''}
+        ${result.claude ? `<div class="carried">${t('Tested by Claude, checked by the tester', 'اختبره Claude وراجعه المختبِر')}</div>` : ''}
         ${steps.length ? `<div class="block">${label(t('Test steps', 'خطوات الاختبار'))}<ol class="steps">${steps.map((step) => `<li><bdi>${esc(step)}</bdi></li>`).join('')}</ol></div>` : ''}
         <div class="compare">
           <div class="expected${note.trim() ? '' : ' only'}">${label(t('Expected result', 'النتيجة المتوقعة'))}<p dir="auto">${esc(scenario.expected)}</p></div>

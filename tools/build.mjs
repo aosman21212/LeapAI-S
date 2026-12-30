@@ -17,6 +17,18 @@ await build({
   target: 'node22',
   outfile: 'api.mjs',
 });
+await build({
+  stdin: {
+    contents: "const { Anthropic } = require('@anthropic-ai/sdk'); module.exports = { Anthropic };",
+    resolveDir: process.cwd(),
+  },
+  bundle: true,
+  minify: true,
+  platform: 'node',
+  format: 'cjs',
+  target: 'node22',
+  outfile: 'claude-driver.cjs',
+});
 // Keep the database driver on the server. The distributed ZIP runs without npm.
 await build({
   stdin: {
@@ -38,6 +50,8 @@ await build({
   platform: 'node',
   format: 'cjs',
   target: 'node22',
+  // Optional tracing that the app does not use.
+  external: ['@opentelemetry/api'],
   outfile: 'redis-driver.cjs',
 });
 await build({

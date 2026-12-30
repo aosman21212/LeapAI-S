@@ -9,6 +9,7 @@ import {
   statuses,
   summarize,
   uid,
+  validCode,
   validEndpoint,
   type Project,
   type Summary,
@@ -51,6 +52,7 @@ const schema = z.object({
     password: z.string().max(500),
     notes: info,
   }),
+  code: z.object({ repository: z.string().max(300), branch: z.string().max(200) }).refine(validCode).optional(),
   cases: z
     .array(
       z.object({
@@ -71,6 +73,7 @@ const schema = z.object({
       note: info,
       files: z.array(file).max(maxAttachments),
       carried: z.literal(true).optional(),
+      claude: z.enum(['draft', 'confirmed']).optional(),
     }),
   ),
   tester: z.string().trim().max(150),
@@ -78,8 +81,8 @@ const schema = z.object({
 });
 // The parts a developer publishes. Testers can only add results to them.
 function definition(p: unknown) {
-  const { name, type, access, cases } = schema.parse(p);
-  return JSON.stringify({ name, type, access, cases });
+  const { name, type, access, code, cases } = schema.parse(p);
+  return JSON.stringify({ name, type, access, code, cases });
 }
 function reply(data: unknown, status = 200) {
   return Response.json(data, {

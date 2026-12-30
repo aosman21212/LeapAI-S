@@ -3,8 +3,11 @@ export type Kind = (typeof projectTypes)[number];
 export const statuses = ['passed', 'failed', 'blocked', 'untested'] as const;
 export type Status = (typeof statuses)[number];
 export type Evidence = { id: string; name: string; type: string; size: number; url: string };
+// `claude` marks a result that Claude recorded: a draft until a person confirms it.
 // `carried` marks a passed result kept from the previous test run instead of being tested again.
-export type Result = { status: Status; note: string; files: Evidence[]; carried?: true };
+export type Result = { status: Status; note: string; files: Evidence[]; carried?: true; claude?: 'draft' | 'confirmed' };
+// The GitHub repository that Claude may read and test.
+export type Code = { repository: string; branch: string };
 export type Scenario = { id: string; title: string; steps: string; expected: string };
 export type UseCase = { id: string; title: string; scenarios: Scenario[] };
 export type Project = {
@@ -13,6 +16,7 @@ export type Project = {
   name: string;
   type: Kind;
   access: { endpoint: string; user: string; password: string; notes: string };
+  code?: Code;
   cases: UseCase[];
   results: Record<string, Result>;
   tester: string;
@@ -69,10 +73,23 @@ export function passedResults(p: Project): Project['results'] {
 export function needsEvidence(r: Result) {
   return (r.status === 'failed' || r.status === 'blocked') && !r.note.trim() && !r.files.length;
 }
+// Claude tests only the scenarios without any result, note or file.
+export function openScenarios(p: Project) {
+  return scenarios(p).filter((s) => {
+    const r = p.results[s.id] || emptyResult;
+    return r.status === 'untested' && !r.note.trim() && !r.files.length;
+  });
+}
+export function validCode({ repository, branch }: Code) {
+  return (
+    /^https:\/\/github\.com\/\w[\w.-]*\/\w[\w.-]*$/.test(repository) &&
+    (branch === '' || (/^\w[\w./-]*$/.test(branch) && !branch.includes('..')))
+  );
+}
 export function incomplete(p: Project) {
   return scenarios(p).filter((s) => {
     const r = p.results[s.id] || emptyResult;
-    return r.status === 'untested' || needsEvidence(r);
+    return r.status === 'untested' || needsEvidence(r) || r.claude === 'draft';
   });
 }
 export function summarize(p: Project): Summary {

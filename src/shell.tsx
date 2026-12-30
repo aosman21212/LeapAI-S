@@ -336,8 +336,8 @@ export function HelpContent() {
       </h3>
       <p>
         {t(
-          'Create a project with test access, then add use cases and scenarios, or import them from Excel or CSV. Send it to QA. To update a project that already has results, open Projects and make a copy.',
-          'أنشئ مشروعًا وأضف بيانات الاختبار وحالات الاستخدام والسيناريوهات، أو استوردها من ملف Excel أو CSV، ثم أرسله للجودة. لتحديث مشروع له نتائج سابقة يمكنك نسخه من قائمة المشاريع.',
+          'Create a project with test access, then add use cases and scenarios, or import them from Excel or CSV. Send it to QA. If your team uses Claude, link the GitHub repository and Claude can write scenarios from the code. To update a project that already has results, open Projects and make a copy.',
+          'أنشئ مشروعًا وأضف بيانات الاختبار وحالات الاستخدام والسيناريوهات، أو استوردها من ملف Excel أو CSV، ثم أرسله للجودة. إذا كان فريقك يستخدم Claude، فاربط مستودع GitHub ليكتب السيناريوهات من الكود. لتحديث مشروع له نتائج سابقة يمكنك نسخه من قائمة المشاريع.',
         )}
       </p>
       <h3>
@@ -346,8 +346,8 @@ export function HelpContent() {
       </h3>
       <p>
         {t(
-          'Choose a project to start testing. Use Switch project to return to the list. Open Test access for account details. Record a result for each scenario. Failed or blocked tests require a note or file. Changes save automatically.',
-          'اختر مشروعًا لبدء الاختبار. اضغط على «تغيير المشروع» للعودة إلى القائمة. افتح بيانات الاختبار لعرض تفاصيل الحساب. سجّل نتيجة لكل سيناريو، وأرفق دليلًا أو ملاحظة عند الفشل أو التعذّر. تُحفظ التغييرات تلقائيًا.',
+          'Choose a project to start testing. Use Switch project to return to the list. Open Test access for account details. Record a result for each scenario. Failed or blocked tests require a note or file. Changes save automatically. Test with Claude fills in draft results; confirm each one before you submit.',
+          'اختر مشروعًا لبدء الاختبار. اضغط على «تغيير المشروع» للعودة إلى القائمة. افتح بيانات الاختبار لعرض تفاصيل الحساب. سجّل نتيجة لكل سيناريو، وأرفق دليلًا أو ملاحظة عند الفشل أو التعذّر. تُحفظ التغييرات تلقائيًا. يسجّل «الاختبار بواسطة Claude» نتائج أولية، فأكّد كل نتيجة قبل الإرسال.',
         )}
       </p>
       <h3>
