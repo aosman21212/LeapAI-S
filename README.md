@@ -72,8 +72,10 @@ Before you turn it on, get your company's approval:
 1. Create an API key in the [Claude Console](https://platform.claude.com/).
 2. On GitHub, create a [fine-grained token](https://github.com/settings/personal-access-tokens) for only the repositories you want to test, with **Contents: Read-only**.
 3. Put both in `.env` as `ANTHROPIC_API_KEY` and `CLAUDE_GITHUB_TOKEN`, then run `docker compose up -d --build`.
-4. As a developer, add the GitHub repository in **Project details**. **Write scenarios with Claude** is beside the import link.
-5. As a tester, open the project and choose **Test with Claude**.
+4. As a developer, add the GitHub repository in **Project details**. **Write scenarios with Claude** is beside the import link. **Check access** tells you, for free, whether the token can read the repository and branch.
+5. As a tester, open the project and choose **Test with Claude**. After a fix, **Test again** repeats Claude's failed and blocked scenarios, or all of Claude's results. An old result stays until the new one arrives.
+
+A run does not start if GitHub says the code cannot be read. When a run ends, the person who started it gets an email, unless they stopped it or turned off **Email notifications**.
 
 `CLAUDE_TEST_LIMIT` (default 5) and `CLAUDE_MONTH_LIMIT` (default 50) are spending limits in dollars. A run can pass its limit slightly, because Claude finishes the step it is on. A run tests up to 50 scenarios and lasts two hours at most.
 

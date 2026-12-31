@@ -8,6 +8,7 @@ import { handle } from '../api.mjs';
 import driver from '../claude-driver.cjs';
 import { claudeSettings, createClaude } from '../claude.mjs';
 import { createMongoStore } from '../mongo-store.mjs';
+import { createNotifier } from '../notify.mjs';
 import { fakeClaude } from '../tools/fake-claude.mjs';
 
 const base = process.env.TEST_MONGODB_URI;
@@ -41,12 +42,15 @@ async function setup(t, { script = () => [], settings } = {}) {
   const fake = fakeClaude(script);
   await fake.start();
   const options = { key: 'test-key', token: 'github-token', model: 'claude-opus-5-6', runLimit: 500, monthLimit: 5000, ...settings };
+  const ends = [];
   const open = () =>
     createClaude(options, store, {
       pollMs: 10,
+      github: fake.url,
+      onEnd: (run) => ends.push(run),
       client: new driver.Anthropic({ apiKey: options.key, baseURL: fake.url, maxRetries: 0 }),
     });
-  const x = { store, fake, open, claude: await open() };
+  const x = { store, fake, open, ends, claude: await open() };
   t.after(async () => {
     x.claude.close();
     await pause(50);
@@ -272,7 +276,7 @@ test('Explains runs that cannot work', { skip }, async (t) => {
   assert.deepEqual(await outcome([{ stop: 'budget_reached' }]), ['stopped', 'budget']);
   assert.deepEqual(await outcome([{ stop: 'retries_exhausted' }]), ['failed', 'claude']);
   const denied = [401, { type: 'error', error: { type: 'authentication_error', message: 'no' } }];
-  assert.deepEqual(await outcome([], () => denied), ['failed', 'key']);
+  assert.deepEqual(await outcome([], (method, path) => (path.startsWith('/repos/') ? null : denied)), ['failed', 'key']);
 });
 
 test('Drafts scenarios for a developer', { skip }, async (t) => {
@@ -288,4 +292,128 @@ test('Drafts scenarios for a developer', { skip }, async (t) => {
   assert.deepEqual([run.state, run.cases], ['done', cases]);
   assert.equal(await x.store.get('p1'), null, 'Nothing is published');
   assert.match(x.fake.requests.find((r) => r.raw.includes('user.message')).raw, /payments[^]*Arabic/);
+});
+
+test('Starts only when GitHub says the code can be read', { skip }, async (t) => {
+  const x = await setup(t, { script: () => [{ wait: true }] });
+  await x.add();
+  const problem = async (github, start = true) => {
+    x.fake.github = github;
+    const { status, data } = await x.call(start ? '/start' : '/check', start ? { id: 'p1' } : { repository, branch: '' });
+    return [status, data.problem];
+  };
+  assert.deepEqual(await problem({ repository: 404 }), [422, 'missing']);
+  assert.deepEqual(await problem({ repository: 401 }), [422, 'token']);
+  assert.deepEqual(await problem({ branch: 404 }), [422, 'branch']);
+  assert.deepEqual(await problem({ branch: 403 }), [422, 'missing']);
+  assert.deepEqual(await problem({ branch: 404 }, false), [200, 'empty']);
+  assert.deepEqual(await problem({ repository: 500 }, false), [200, 'github']);
+  assert.equal(x.fake.sessions.size, 0, 'Nothing was started');
+  x.fake.github = {};
+  assert.deepEqual((await x.call('/check', { repository, branch: '' })).data, { branch: 'main' });
+  assert.equal((await x.call('/check', { repository: 'https://github.com/a/..%2fb', branch: '' })).status, 422);
+  assert.equal((await x.call('/check', { repository, branch: '' }, { developer: false })).status, 403);
+  // GitHub being down is no reason to refuse a run.
+  x.fake.fail = (method, path) => (path.startsWith('/repos/') ? [0] : null);
+  assert.equal((await x.call('/start', { id: 'p1' })).status, 200);
+});
+
+test('An empty code folder ends the run without results', { skip }, async (t) => {
+  const x = await setup(t, { script: () => [{ tool: 'code_missing', input: {} }, { wait: true }] });
+  await x.add();
+  await x.call('/start', { id: 'p1' });
+  const run = await x.ended();
+  assert.deepEqual([run.state, run.problem, run.done], ['stopped', 'repository', 0]);
+  assert.deepEqual((await x.project()).results, {});
+  assert.equal(x.ends.length, 1, 'The person did not stop it, so they are told');
+});
+
+test('Waits for the final cost', { skip }, async (t) => {
+  const x = await setup(t, { script: () => [save(1)] });
+  await x.add();
+  x.fake.cost = '1';
+  let reads = 0;
+  x.fake.fail = (method, path) => {
+    if (method === 'GET' && /sessions\/[^/]+$/.test(path) && ++reads === 2) x.fake.cost = '64';
+    return null;
+  };
+  await x.call('/start', { id: 'p1' });
+  assert.equal((await x.ended()).cost, 64);
+  x.fake.cost = '70';
+  for (let n = 0; n < 200 && x.fake.sessions.size; n++) await pause(10);
+  assert.equal((await x.call('?kind=test&id=p1')).data.run.cost, 70, 'A later amount is kept too');
+});
+
+test('Tests its own results again and keeps the others', { skip }, async (t) => {
+  const x = await setup(t);
+  const file = { id: 'f'.repeat(32), name: 'old.png', type: 'image/png', size: 5, url: '/api/files?id=' + 'f'.repeat(32) };
+  const old = {
+    s1: { status: 'passed', note: 'Old', files: [], claude: 'confirmed' },
+    s2: { status: 'failed', note: 'Old', files: [file], claude: 'confirmed' },
+    s3: { status: 'failed', note: 'By hand', files: [] },
+  };
+  await x.add({ results: old });
+  assert.equal((await x.call('/start', { id: 'p1' })).data.problem, 'nothing');
+  // A run that saves nothing loses nothing.
+  x.fake.script = () => [{ stop: 'budget_reached' }];
+  assert.equal((await x.call('/start', { id: 'p1', again: 'all' })).data.total, 2);
+  await x.ended();
+  assert.deepEqual((await x.project()).results, old);
+  x.fake.script = () => [save(1), save(2), save(3)];
+  assert.equal((await x.call('/start', { id: 'p1', again: 'bad' })).data.total, 1);
+  assert.equal((await x.ended()).done, 1);
+  const { results } = await x.project();
+  assert.deepEqual(results, { ...old, s2: { status: 'passed', note: 'Opened page 2', files: [], claude: 'draft' } });
+  assert.equal((await x.call('/start', { id: 'p1', again: 'bad' })).data.problem, 'nothing');
+});
+
+test('A result that a person changed during a new test is kept', { skip }, async (t) => {
+  const x = await setup(t, { script: () => [save(1)] });
+  await x.add({ results: { s1: { status: 'failed', note: 'Old', files: [], claude: 'draft' } } });
+  x.fake.delay = 200;
+  await x.call('/start', { id: 'p1', again: 'all' });
+  const project = await x.project();
+  project.results.s1.claude = 'confirmed';
+  assert.equal((await x.api(project)).status, 200);
+  assert.equal((await x.ended()).done, 0);
+  assert.deepEqual((await x.project()).results.s1, { status: 'failed', note: 'Old', files: [], claude: 'confirmed' });
+});
+
+test('Tells the person who started a run once, unless they stopped it', { skip }, async (t) => {
+  const x = await setup(t, { script: () => [save(1)] });
+  await x.add();
+  await x.call('/start', { id: 'p1' });
+  await x.ended();
+  await pause(50);
+  assert.deepEqual(
+    x.ends.map((e) => [e.email, e.kind, e.state, e.done, e.total, e.project]),
+    [['person@company.test', 'test', 'done', 1, 3, { id: 'p1', name: 'Shop' }]],
+  );
+  x.fake.script = () => [{ wait: true }];
+  await x.call('/start', { id: 'p1' });
+  await x.call('/stop', { id: 'p1' });
+  await x.ended();
+  assert.equal(x.ends.length, 1);
+});
+
+test('The finish email respects the person and their setting', async () => {
+  const person = { email: 'sara@company.test', role: 'user', disabled: false, notify: true };
+  const run = { kind: 'test', email: person.email, project: { id: 'p1', name: 'Shop\nBcc: x' }, state: 'done', problem: '', done: 2, total: 3, count: 0 };
+  const mails = async (contact, more) => {
+    const sent = [];
+    const { claude } = createNotifier({
+      contacts: async () => [{ ...person, ...contact }, { ...person, email: 'other@company.test' }],
+      send: async (...mail) => void sent.push(mail),
+      origin: 'https://qa.test',
+    });
+    claude({ ...run, ...more });
+    await pause(10);
+    return sent;
+  };
+  const [[to, subject, text], ...rest] = await mails();
+  assert.deepEqual([to, subject, rest.length], [person.email, 'LeapAI QA: Claude finished - Shop Bcc: x', 0]);
+  assert.match(text, /tested 2 of 3[^]*https:\/\/qa\.test\/qa\?project=p1/);
+  assert.match((await mails({}, { state: 'stopped', problem: 'budget' }))[0][2], /spending limit/);
+  assert.match((await mails({}, { kind: 'draft', count: 7 }))[0][2], /wrote 7 scenarios/);
+  assert.deepEqual([await mails({ notify: false }), await mails({ disabled: true }), await mails({ email: 'x@y.z' })], [[], [], []]);
 });

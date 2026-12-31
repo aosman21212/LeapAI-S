@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
 export function fakeClaude(script) {
-  const fake = { sessions: new Map(), files: new Map(), requests: [], fail: null, script, url: '', cost: '37' };
+  const fake = { sessions: new Map(), files: new Map(), requests: [], fail: null, script, url: '', cost: '37', github: {} };
   const id = (prefix) => prefix + '_' + randomUUID().slice(0, 8);
   const add = (session, event) =>
     session.events.push({ id: id('sevt'), processed_at: new Date(Date.now()).toISOString(), ...event });
@@ -54,6 +54,11 @@ export function fakeClaude(script) {
   }
   const page = (data) => ({ data, has_more: false, next_page: null, first_id: null, last_id: null });
   function route(method, path, query, body) {
+    // GitHub's answers about the code. A test can replace the status of each one.
+    if (path.startsWith('/repos/')) {
+      const { repository = 200, branch = 200 } = fake.github;
+      return path.includes('/branches/') ? [branch, {}] : [repository, { default_branch: 'main' }];
+    }
     const [, , group, key, sub, action] = path.split('/');
     if (group === 'agents' || group === 'environments')
       return [200, { id: key || id(group === 'agents' ? 'agent' : 'env'), version: 1 }];

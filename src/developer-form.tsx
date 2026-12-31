@@ -29,7 +29,7 @@ import {
   type Scenario,
 } from './model';
 import { ImportCases } from './import-cases';
-import { ClaudeDraft, claudeOn } from './claude';
+import { ClaudeDraft, claudeOn, CodeCheck } from './claude';
 import { ScenarioForm } from './scenario-form';
 import { useText, Language, KindIcon, kindText, endpoints } from './shared';
 
@@ -429,6 +429,8 @@ export function Developer({ p, update, send, notice }: Props) {
                         onChange={(e) => editCode({ branch: e.target.value })}
                       />
                     </label>
+                    {/* A changed address starts without an answer. */}
+                    {claudeOn && <CodeCheck key={p.code?.repository + ' ' + p.code?.branch} code={p.code} />}
                   </>
                 )}
                 <div className="tip">

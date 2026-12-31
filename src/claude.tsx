@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { Check, LoaderCircle, Sparkles, Square } from 'lucide-react';
-import { openScenarios, uid, type Project, type UseCase } from './model';
+import { Check, LoaderCircle, RotateCcw, Search, Sparkles, Square } from 'lucide-react';
+import { openScenarios, uid, validCode, type Code, type Project, type UseCase } from './model';
 import { Language, Modal, useText } from './shared';
 
 // The server adds this mark when the Claude key and the GitHub token are set.
@@ -88,6 +88,17 @@ function useProblem() {
         'Claude could not open the code. Check the GitHub address, the branch and the access token.',
         'تعذّر على Claude فتح الكود. تحقق من رابط GitHub والفرع ورمز الوصول.',
       ),
+      missing: t(
+        'The GitHub repository was not found, or the access token cannot read it. Check the address, or ask your superadmin to give the token access.',
+        'لم يُعثر على مستودع GitHub أو لا يستطيع رمز الوصول قراءته. تحقق من الرابط، أو اطلب من المشرف العام منح الرمز صلاحية الوصول.',
+      ),
+      branch: t('The repository was found, but this branch was not.', 'عُثر على المستودع، لكن هذا الفرع غير موجود.'),
+      empty: t('The repository has no code yet.', 'لا يحتوي المستودع على كود بعد.'),
+      token: t(
+        'GitHub refused the access token. It may have expired. Ask your superadmin.',
+        'رفض GitHub رمز الوصول، وربما انتهت صلاحيته. تواصل مع المشرف العام.',
+      ),
+      github: t('Could not reach GitHub. Try again later.', 'تعذّر الوصول إلى GitHub. حاول لاحقًا.'),
       key: t('Claude refused the API key. Ask your superadmin.', 'رفض Claude مفتاح الواجهة. تواصل مع المشرف العام.'),
       billing: t('The Claude account has a billing problem. Ask your superadmin.', 'توجد مشكلة دفع في حساب Claude. تواصل مع المشرف العام.'),
       start: t(
@@ -117,13 +128,17 @@ export function ClaudeTest({ p, flush, refresh, pause }: TestProps) {
   const t = useText(),
     explain = useProblem();
   const { run, running, limit, loaded, problem, act } = useRun(p.id, 'test');
-  const [asking, ask] = useState(false),
+  // What the open dialog will test: scenarios without a result, or Claude's own results again.
+  const [asking, ask] = useState<'' | 'open' | 'bad' | 'all'>(''),
     [busy, setBusy] = useState(false),
     [watched, watch] = useState(false);
   const progress = run ? run.done + ':' + run.running : '',
     seen = useRef('');
   const open = Math.min(openScenarios(p).length, maxScenarios),
-    drafts = Object.values(p.results).filter((r) => r.claude === 'draft').length;
+    own = p.cases.flatMap((c) => c.scenarios).flatMap((s) => (p.results[s.id]?.claude ? [p.results[s.id]] : [])),
+    drafts = own.filter((r) => r.claude === 'draft').length,
+    bad = own.filter((r) => r.status === 'failed' || r.status === 'blocked').length;
+  const count = asking === 'open' ? open : Math.min(asking === 'bad' ? bad : own.length, maxScenarios);
   useEffect(() => {
     if (running) {
       watch(true);
@@ -142,13 +157,13 @@ export function ClaudeTest({ p, flush, refresh, pause }: TestProps) {
   async function start() {
     setBusy(true);
     pause(true);
-    const started = (await flush()) && (await act('start'));
+    const started = (await flush()) && (await act('start', asking === 'open' ? undefined : { again: asking }));
     if (!started) pause(false);
     setBusy(false);
-    ask(false);
+    ask('');
   }
   if (!loaded) return null;
-  const ended = run && !running && (watched || drafts > 0);
+  const ended = run && !running && (watched || own.length > 0);
   if (!running && !ended && !open && !problem) return null;
   return (
     <div className="claude-bar">
@@ -207,22 +222,63 @@ export function ClaudeTest({ p, flush, refresh, pause }: TestProps) {
           {t('Stop', 'إيقاف')}
         </button>
       ) : (
-        open > 0 && (
-          <button className="btn primary" onClick={() => ask(true)}>
-            <Sparkles size={16} />
-            {t('Test with Claude', 'الاختبار بواسطة Claude')}
-          </button>
-        )
+        <>
+          {own.length > 0 && (
+            <button className="btn" onClick={() => ask(bad ? 'bad' : 'all')}>
+              <RotateCcw size={16} />
+              {t('Test again', 'إعادة الاختبار')}
+            </button>
+          )}
+          {open > 0 && (
+            <button className="btn primary" onClick={() => ask('open')}>
+              <Sparkles size={16} />
+              {t('Test with Claude', 'الاختبار بواسطة Claude')}
+            </button>
+          )}
+        </>
       )}
       {asking && (
-        <Modal title={t('Test with Claude?', 'الاختبار بواسطة Claude؟')} close={() => !busy && ask(false)}>
+        <Modal
+          title={
+            asking === 'open'
+              ? t('Test with Claude?', 'الاختبار بواسطة Claude؟')
+              : t('Test again with Claude?', 'إعادة الاختبار بواسطة Claude؟')
+          }
+          close={() => !busy && ask('')}
+        >
+          {asking !== 'open' && (
+            <fieldset className="field claude-again" disabled={busy}>
+              <legend>{t('Which scenarios?', 'أي السيناريوهات؟')}</legend>
+              <label>
+                <input type="radio" name="again" disabled={!bad} checked={asking === 'bad'} onChange={() => ask('bad')} />
+                {t(`Failed and blocked only (${bad})`, `الفاشلة والمتعذّرة فقط (${bad})`)}
+              </label>
+              <label>
+                <input type="radio" name="again" checked={asking === 'all'} onChange={() => ask('all')} />
+                {t(`All of Claude's results (${own.length})`, `كل نتائج Claude ‏(${own.length})`)}
+              </label>
+            </fieldset>
+          )}
           <p>
-            {t(
-              `Claude starts a copy of the project from its GitHub code and tests the scenarios that have no result: ${open}.`,
-              `يشغّل Claude نسخة من المشروع من الكود على GitHub، ويختبر السيناريوهات التي ليست لها نتيجة: ${open}.`,
-            )}
+            {asking === 'open'
+              ? t(
+                  `Claude starts a copy of the project from its GitHub code and tests the scenarios that have no result: ${count}.`,
+                  `يشغّل Claude نسخة من المشروع من الكود على GitHub، ويختبر السيناريوهات التي ليست لها نتيجة: ${count}.`,
+                )
+              : t(
+                  `Claude tests the latest code again. Scenarios in this run: ${count}.`,
+                  `يختبر Claude أحدث نسخة من الكود مرة أخرى. سيناريوهات هذه الجولة: ${count}.`,
+                )}
           </p>
           <ul className="claude-list">
+            {asking !== 'open' && (
+              <li>
+                {t(
+                  "Each new result replaces Claude's old note and files, even if you confirmed or edited them. Results that you set yourself stay.",
+                  'تحل كل نتيجة جديدة محل ملاحظة Claude وملفاته السابقة، حتى إن أكدتها أو عدّلتها. النتائج التي سجّلتها بنفسك تبقى.',
+                )}
+              </li>
+            )}
             <li>
               {t(
                 'The code and scenarios are sent to Anthropic. The test address and login are not.',
@@ -238,7 +294,7 @@ export function ClaudeTest({ p, flush, refresh, pause }: TestProps) {
             </li>
           </ul>
           <div className="modal-actions">
-            <button className="btn" disabled={busy} onClick={() => ask(false)}>
+            <button className="btn" disabled={busy} onClick={() => ask('')}>
               {t('Cancel', 'إلغاء')}
             </button>
             <button className="btn primary" disabled={busy} onClick={() => void start()}>
@@ -248,6 +304,43 @@ export function ClaudeTest({ p, flush, refresh, pause }: TestProps) {
           </div>
         </Modal>
       )}
+    </div>
+  );
+}
+
+// Asks the server whether Claude can read the code. Free, and nothing is sent to Claude.
+export function CodeCheck({ code }: { code?: Code }) {
+  const t = useText(),
+    explain = useProblem();
+  const [busy, setBusy] = useState(false),
+    [answer, setAnswer] = useState<{ branch?: string; problem?: string } | null>(null);
+  async function check() {
+    setBusy(true);
+    setAnswer(null);
+    try {
+      setAnswer(await send('/check', code));
+    } catch (e) {
+      const problem = (e as Error).message;
+      setAnswer({ problem: problem === 'connection' ? 'other' : problem });
+    }
+    setBusy(false);
+  }
+  return (
+    <div className="full code-check">
+      <button type="button" className="btn compact" disabled={busy || !code || !validCode(code)} onClick={() => void check()}>
+        {busy ? <LoaderCircle size={16} className="spin" /> : <Search size={16} />}
+        {t('Check access', 'التحقق من الوصول')}
+      </button>
+      <small role="status" className={answer ? (answer.problem ? 'failed' : 'passed') : ''}>
+        {answer &&
+          (answer.problem ? (
+            explain(answer.problem)
+          ) : (
+            <>
+              {t('Claude can read this code. Branch:', 'يستطيع Claude قراءة هذا الكود. الفرع:')} <bdi>{answer.branch}</bdi>
+            </>
+          ))}
+      </small>
     </div>
   );
 }

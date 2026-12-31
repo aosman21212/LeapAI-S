@@ -113,7 +113,7 @@ if (claudeOptions) {
   if (!db.db) console.log('Testing with Claude is off. It needs MongoDB storage.');
   else
     try {
-      claude = await createClaude(claudeOptions, db);
+      claude = await createClaude(claudeOptions, db, { onEnd: notify?.claude });
     } catch (error) {
       await Promise.all([db.close(), redis?.close()]);
       throw error;
@@ -207,7 +207,7 @@ async function route(req) {
     return claude.handle(request, !auth || account.role !== 'user', account?.email);
   return handle(request, db, !auth || account.role !== 'user', {
     email: account?.email,
-    notify: notify && ((event, project, summary) => notify(event, project, summary, account.email)),
+    notify: notify && ((event, project, summary) => notify.project(event, project, summary, account.email)),
   });
 }
 const server = createServer(async (req, res) => {

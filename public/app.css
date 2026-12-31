@@ -544,6 +544,27 @@ select:disabled {
 .claude-bar small {
   display: block;
 }
+.claude-again {
+  margin-bottom: 16px;
+}
+.claude-again label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.code-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.code-check small.passed {
+  color: var(--deep);
+}
+.code-check small.failed {
+  color: var(--deep);
+}
 .claude-list {
   margin: 0 0 16px;
   padding-inline-start: 20px;

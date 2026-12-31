@@ -346,8 +346,8 @@ export function HelpContent() {
       </h3>
       <p>
         {t(
-          'Choose a project to start testing. Use Switch project to return to the list. Open Test access for account details. Record a result for each scenario. Failed or blocked tests require a note or file. Changes save automatically. Test with Claude fills in draft results; confirm each one before you submit.',
-          'اختر مشروعًا لبدء الاختبار. اضغط على «تغيير المشروع» للعودة إلى القائمة. افتح بيانات الاختبار لعرض تفاصيل الحساب. سجّل نتيجة لكل سيناريو، وأرفق دليلًا أو ملاحظة عند الفشل أو التعذّر. تُحفظ التغييرات تلقائيًا. يسجّل «الاختبار بواسطة Claude» نتائج أولية، فأكّد كل نتيجة قبل الإرسال.',
+          'Choose a project to start testing. Use Switch project to return to the list. Open Test access for account details. Record a result for each scenario. Failed or blocked tests require a note or file. Changes save automatically. Test with Claude fills in draft results; confirm each one before you submit. After a fix, Test again repeats them.',
+          'اختر مشروعًا لبدء الاختبار. اضغط على «تغيير المشروع» للعودة إلى القائمة. افتح بيانات الاختبار لعرض تفاصيل الحساب. سجّل نتيجة لكل سيناريو، وأرفق دليلًا أو ملاحظة عند الفشل أو التعذّر. تُحفظ التغييرات تلقائيًا. يسجّل «الاختبار بواسطة Claude» نتائج أولية، فأكّد كل نتيجة قبل الإرسال. وبعد الإصلاح يعيد زر «إعادة الاختبار» اختبارها.',
         )}
       </p>
       <h3>

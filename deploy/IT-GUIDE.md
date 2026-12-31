@@ -21,13 +21,13 @@ Deploy the Node.js application and API together at the root of an internal HTTPS
 | `LEAP_QA_SIGNUP_CODE` | Optional. Keep `on` (default). `off` skips the emailed code at sign-up, so anyone who can reach the site can claim an unregistered allowed address, including a superadmin's. The app starts with `off` only on a `localhost` origin |
 | `LEAP_QA_SIGNIN_CODE` | `off` by default. `on` asks for an emailed 6-digit code after the password at every sign-in. Email must work, or nobody can sign in with a password. Google and GitHub sign-in are not affected |
 | `LEAP_QA_SESSION_MINUTES` | Optional. Minutes without activity before a person is signed out, from 5 to 720. Default `15` |
-| `LEAP_QA_NOTIFICATIONS` | `on` by default. Emails every User when a new project is published, and its publisher when results are submitted. Each person can turn their own emails off. `off` disables them for everyone |
+| `LEAP_QA_NOTIFICATIONS` | `on` by default. Emails every User when a new project is published, and its publisher when results are submitted. Also emails the person who started a Claude run when it ends. Each person can turn their own emails off. `off` disables them for everyone |
 | `SMTP_URL` | Secret mail server address, for example `smtps://USER:PASSWORD@smtp.example.test` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Use these instead of `SMTP_URL` if you prefer separate lines. Leave `SMTP_URL` empty. `SMTP_SECURE` is `false` for port 587 and `true` for port 465. Put the password in single quotes |
 | `MAIL_FROM` | Sender of the sign-in emails |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google sign-in. Callback: origin plus `/api/auth/google/callback` |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Optional GitHub sign-in. Callback: origin plus `/api/auth/github/callback` |
-| `ANTHROPIC_API_KEY`, `CLAUDE_GITHUB_TOKEN` | Optional testing with Claude. Both are secrets, and the feature is off until both are set. The GitHub token needs only Contents: Read-only for chosen repositories: every developer in LeapAI QA can use it to have those repositories read. Linked code is sent to Anthropic. The server needs outbound HTTPS to `api.anthropic.com` |
+| `ANTHROPIC_API_KEY`, `CLAUDE_GITHUB_TOKEN` | Optional testing with Claude. Both are secrets, and the feature is off until both are set. The GitHub token needs only Contents: Read-only for chosen repositories: every developer in LeapAI QA can use it to have those repositories read. Linked code is sent to Anthropic. The server needs outbound HTTPS to `api.anthropic.com` and `api.github.com` |
 | `CLAUDE_TEST_LIMIT`, `CLAUDE_MONTH_LIMIT` | Spending limits in dollars for one run (default 5) and one calendar month in UTC (default 50) |
 | `CLAUDE_MODEL` | Optional Claude model ID. The default is `claude-opus-5-6`, which requires 30-day data retention |
 | `LEAP_QA_AUTH` | `on` by default in company mode. `off` removes sign-in and all role checks |
